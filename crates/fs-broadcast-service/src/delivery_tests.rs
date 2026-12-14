@@ -141,7 +141,7 @@ async fn the_key_is_shown_once_and_publishing_with_it_works() {
     drop(store);
     let mut files = Vec::new();
     files_under(dir.path(), &mut files);
-    assert!(!files.is_empty());
+    files.first().expect("the private store has files on disk");
     for f in files {
         let bytes = std::fs::read(&f).unwrap();
         for k in [&key, &key2] {
