@@ -36,4 +36,7 @@ These are the open items for this repo.
 
 - [ ] Windows runner: install ffmpeg and ffprobe in the Windows check (a step in the generated windows caller, data of the blueprint) so that the three ffmpeg tests of the relay (through the relay to two more relays and a recording, AV1 as enhanced RTMP, a target added while live) run there; until then they are skipped with a visible note on Windows only
 
+- [ ] Before the first tag: the one-time publisher key may be read only by a person in person (the read carries the audience of people in person), never consumed or seen by an AI or a module seat acting for the owner; add a test row
+- [ ] The memory bounds `queue_bytes` and `record_queue_bytes` of the relay pacing have no ceiling yet: put them under the tighten-only floors of the relay profile
+
 Prepared with the help of an AI assistant (Claude).
