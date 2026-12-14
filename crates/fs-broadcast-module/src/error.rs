@@ -3,6 +3,7 @@
 //! Pattern: none (plain error enum via `thiserror`) — one `Error` for every public operation. The
 //! wording is fixed and our own: no key and no far-end text can be inside an error.
 
+use crate::revision::Revision;
 use crate::state::Refusal;
 use crate::url::UrlProblem;
 
@@ -30,6 +31,9 @@ pub enum Error {
     /// A value is not acceptable.
     #[error("refused: {0}")]
     InvalidInput(&'static str),
+    /// The stream was written since the revision the caller saw; this is the current one.
+    #[error("changed by someone else")]
+    Conflict(Revision),
     /// No relay is attached yet, so nothing can run.
     #[error("no relay is attached")]
     NoRelay,

@@ -1,0 +1,7 @@
+# The default profile of the broadcast module (CLAUDE.md 7a.10/11): data the code reads, not numbers in the code.
+# A profile may only TIGHTEN what the floors in code say (a shorter grace, a smaller page), never weaken it.
+
+# How long targets stay connected and the recording stays open after the sender dropped, in seconds.
+grace_secs = 30
+# How many streams a page of the list holds.
+page_size = 100

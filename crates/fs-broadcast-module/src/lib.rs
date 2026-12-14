@@ -22,6 +22,8 @@ mod error;
 pub mod keys;
 pub mod model;
 mod note;
+mod profile;
+mod revision;
 mod secret;
 pub mod state;
 pub mod traits;
@@ -36,6 +38,8 @@ pub use model::{
     StreamState, Target, TargetState, TargetStatus,
 };
 pub use note::Note;
+pub use profile::{PageSize, Profile, ProfileError};
+pub use revision::Revision;
 pub use secret::Secret;
 pub use state::Refusal;
 pub use traits::{
@@ -45,8 +49,3 @@ pub use traits::{
 };
 pub use unsupported::not_possible;
 pub use url::{TargetUrl, UrlProblem};
-
-/// How long targets stay connected and the recording stays open after the sender dropped.
-///
-/// A fixed default of the legacy core; moving it into a profile is a card in CHECKLIST.md.
-pub const INTERRUPT_GRACE: std::time::Duration = std::time::Duration::from_secs(30);
