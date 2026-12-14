@@ -38,5 +38,6 @@ These are the open items for this repo.
 
 - [ ] Before the first tag: the one-time publisher key may be read only by a person in person (the read carries the audience of people in person), never consumed or seen by an AI or a module seat acting for the owner; add a test row
 - [ ] The memory bounds `queue_bytes` and `record_queue_bytes` of the relay pacing have no ceiling yet: put them under the tighten-only floors of the relay profile
+- [ ] After CN-1: a platform channel or mailing list as a broadcast TARGET kind (one more kind behind the target trait, limits as a profile per `CONTRACT-connection.md`; plan `PLAN-cooperation-platforms.md` rev 9)
 
 Prepared with the help of an AI assistant (Claude).
