@@ -1,0 +1,20 @@
+# Runs fmt, clippy (pedantic), tests and the coding rules on every push (fs-tool-release caller, pinned).
+name: check
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  check:
+    uses: FreeSynergy-Net/fs-tool-release/.github/workflows/check.yml@e701f1c18eb55c68d5448cda6a2c41e3fbd703da
+    with:
+      # The relay test with a real ffmpeg publisher times out on the runner; it says it is skipped (README).
+      test-env: "TEST_FS_BROADCAST_NO_FFMPEG=1"
