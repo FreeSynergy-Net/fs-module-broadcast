@@ -1,0 +1,38 @@
+[package]
+name = "fs-broadcast-relay"
+description = "RTMP in, many RTMP and RTMPS targets out, recording as FLV; forwards without decoding (a security crate: sockets, TLS, hostile input)"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[lib]
+name = "fs_broadcast_relay"
+
+[features]
+# Hooks for tests only: extra trust anchors and a shortened grace time. Never enable in a program.
+test-hooks = []
+
+[dependencies]
+fs-broadcast-module = { path = "../fs-broadcast-module", version = "0.0.1", registry = "freesynergy" }
+# WATCH: unreleased since 2023-04-29 and it parses hostile input; kept behind the own trait (CHECKLIST.md).
+rml_rtmp = "0.8"
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = "0.26"
+webpki-roots = "1"
+thiserror = "2"
+async-trait = "0.1"
+bytes = "1"
+tracing = "0.1"
+getrandom = "0.3"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+
+[dev-dependencies]
+fs-broadcast-relay = { path = ".", features = ["test-hooks"] }
+fs-broadcast-store = { path = "../fs-broadcast-store", version = "0.0.1", registry = "freesynergy" }
+rcgen = "0.14"
+tracing-subscriber = "0.3"
+fs-objects = { version = "0.2", registry = "freesynergy", features = ["testing"] }
