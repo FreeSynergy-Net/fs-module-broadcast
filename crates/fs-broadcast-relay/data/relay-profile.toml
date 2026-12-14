@@ -1,0 +1,36 @@
+# The default profile of the relay (CLAUDE.md 7a.10/11): data the code reads, not numbers in the code.
+# `[limits]` are security limits against slow, silent or hostile peers: a profile may only TIGHTEN them
+# (smaller or shorter), never weaken them; the floors stay in code (src/profile.rs). `[pacing]` is tuning.
+
+[limits]
+# Largest chunk size a peer may announce, in bytes.
+max_chunk = 16777216
+# Largest message accepted, in bytes.
+max_message = 16777216
+# Time allowed for the handshake, in seconds.
+handshake_timeout_secs = 10
+# A sender that sends nothing for this long is treated as dropped, in seconds.
+idle_timeout_secs = 30
+# A write that makes no progress for this long ends the connection to a target, in seconds.
+write_stall_secs = 60
+# Time allowed for TCP and TLS, in seconds.
+connect_timeout_secs = 10
+# Time allowed for an answer to a command, in seconds.
+answer_timeout_secs = 10
+# Largest command message (AMF) accepted, in bytes.
+max_amf = 8192
+# Connections accepted at once.
+max_connections = 64
+# Time from connecting to an accepted `publish`, in seconds.
+publish_deadline_secs = 10
+# Time a closing recording may take before it is cut off, in seconds.
+recorder_finish_secs = 10
+
+[pacing]
+# Pauses between tries to reach a lost target grow from min to max, in seconds.
+retry_min_secs = 1
+retry_max_secs = 60
+# Bytes queued per target before frames are dropped up to the next keyframe.
+queue_bytes = 8388608
+# Bytes queued for the recording.
+record_queue_bytes = 67108864

@@ -19,6 +19,7 @@ mod fanout;
 mod frame;
 mod ingest;
 mod live;
+mod profile;
 mod record;
 mod relay;
 mod task;
@@ -26,5 +27,6 @@ mod wire;
 
 pub use config::{Limits, RelayConfig};
 pub use error::WireError;
+pub use profile::{ProfileError, RelayProfile};
 pub use record::FolderSink;
 pub use relay::RtmpRelay;

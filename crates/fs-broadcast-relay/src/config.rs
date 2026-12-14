@@ -10,6 +10,8 @@ use std::time::Duration;
 
 use fs_broadcast_module::RecordingSink;
 
+use crate::profile::RelayProfile;
+
 /// Limits against slow, silent or hostile peers.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -38,20 +40,9 @@ pub struct Limits {
 }
 
 impl Default for Limits {
+    /// The limits of the shipped profile (`data/relay-profile.toml`).
     fn default() -> Self {
-        Self {
-            max_chunk: 16 * 1024 * 1024,
-            max_message: 16 * 1024 * 1024,
-            handshake_timeout: Duration::from_secs(10),
-            idle_timeout: Duration::from_secs(30),
-            write_stall: Duration::from_secs(60),
-            connect_timeout: Duration::from_secs(10),
-            answer_timeout: Duration::from_secs(10),
-            max_amf: 8 * 1024,
-            max_connections: 64,
-            publish_deadline: Duration::from_secs(10),
-            recorder_finish: Duration::from_secs(10),
-        }
+        RelayProfile::standard().limits()
     }
 }
 
@@ -72,14 +63,15 @@ pub struct RelayConfig {
 
 impl Default for RelayConfig {
     fn default() -> Self {
+        let pacing = RelayProfile::standard().pacing();
         Self {
             bind: SocketAddr::from(([127, 0, 0, 1], 0)),
             limits: Limits::default(),
-            grace: fs_broadcast_module::INTERRUPT_GRACE,
-            retry_min: Duration::from_secs(1),
-            retry_max: Duration::from_secs(60),
-            queue_bytes: 8 * 1024 * 1024,
-            record_queue_bytes: 64 * 1024 * 1024,
+            grace: fs_broadcast_module::Profile::standard().grace(),
+            retry_min: pacing.retry_min,
+            retry_max: pacing.retry_max,
+            queue_bytes: pacing.queue_bytes,
+            record_queue_bytes: pacing.record_queue_bytes,
             sink: None,
             extra_roots: Vec::new(),
             advertise: None,

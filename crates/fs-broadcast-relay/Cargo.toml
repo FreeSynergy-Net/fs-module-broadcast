@@ -9,6 +9,8 @@ license.workspace = true
 rust-version.workspace = true
 publish = ["freesynergy"]
 
+include = ["src/**", "data/**", "tests/**", "examples/**"]
+
 [lib]
 name = "fs_broadcast_relay"
 
@@ -24,6 +26,9 @@ tokio = { version = "1", features = ["full"] }
 tokio-rustls = "0.26"
 webpki-roots = "1"
 thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+# The default profile is data (TOML, CLAUDE.md section 8).
+toml = "0.8"
 async-trait = "0.1"
 bytes = "1"
 tracing = "0.1"
