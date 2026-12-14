@@ -28,4 +28,10 @@ These are the open items for this repo.
 - [ ] Release caller and `semver` workflow like the siblings once the packages are published; the Windows job (`windows.yml`) is on from the start.
 - [ ] Windows: the relay test `tests/windows.rs` and the Windows job must be green (first run on the CI).
 
+- [ ] Before the first tag (review of the relay): small chunk and message limits until publishing is accepted (today a 16 MiB reserve per connection before authentication, times 64 connections)
+- [ ] Before the first tag: refuse or warn on a bind address that is not loopback unless a TLS front is in place
+- [ ] Before the first tag: the door and the command log never record the arguments of `target.add` (it carries the target key as an argument): mark the argument secret and add a test row beside the key-privacy test
+- [ ] Before V1: a budget for wrong publisher keys per source; recording size caps and file mode 0600; one deadline per target exchange; bounds on live streams and targets; the remaining code defaults of the relay as profile data
+- [ ] Before V1: full test and full review of the relay with mutants (security module)
+
 Prepared with the help of an AI assistant (Claude).
