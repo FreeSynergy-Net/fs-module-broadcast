@@ -18,14 +18,13 @@
 mod error;
 mod keystore;
 mod repo;
-mod revision;
 mod rows;
 mod service;
 mod unlogged_keys;
 
+pub use fs_broadcast_module::Revision;
 pub use keystore::{KeyHash, KeyStore};
 pub use repo::Repo;
-pub use revision::Revision;
 pub use rows::{StreamRow, TargetRow};
 pub use service::StreamService;
 pub use unlogged_keys::UnloggedKeyStore;

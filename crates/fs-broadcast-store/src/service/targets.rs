@@ -6,8 +6,8 @@
 
 use fs_broadcast_module::state::{TargetEvent, next_target};
 use fs_broadcast_module::{
-    Error, Event, ObjectId, Refusal, Result, Secret, Target, TargetSpec, TargetState, TargetUrl,
-    keys,
+    Error, Event, ObjectId, Refusal, Result, Revision, Secret, Target, TargetSpec, TargetState,
+    TargetUrl, keys,
 };
 
 use super::handle::StreamService;
@@ -73,12 +73,14 @@ impl StreamService {
         Ok(())
     }
 
-    pub(super) async fn add_target_inner(
+    /// `add_target`, only if the stream is still at the revision the caller saw (`None` = no check), compared inside the write lock.
+    pub async fn add_target_if(
         &self,
         stream: ObjectId,
         name: &str,
         url: &str,
         key: &str,
+        seen: Option<Revision>,
     ) -> Result<Target> {
         let url = TargetUrl::parse(url)?;
         let key = clean_key(key)?;
@@ -89,6 +91,7 @@ impl StreamService {
         }
         let _w = self.repo.lock().await;
         let mut row = self.row(stream).await?;
+        Self::expect(&row, seen)?;
         let id = ObjectId::new();
         row.targets.push(TargetRow {
             id,

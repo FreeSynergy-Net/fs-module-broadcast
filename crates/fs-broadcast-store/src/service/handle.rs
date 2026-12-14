@@ -7,7 +7,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use fs_broadcast_module::{
-    Error, Event, ObjectId, Relay, Result, Stream, StreamState, Target, TargetState, TargetUrl,
+    Error, Event, ObjectId, PageSize, Profile, Relay, Result, Revision, Stream, StreamState,
+    Target, TargetState, TargetUrl,
 };
 use fs_objects::traits::UnloggedObjects;
 use tokio::sync::broadcast;
@@ -15,7 +16,6 @@ use tokio::sync::broadcast;
 use super::runtime::StreamRt;
 use crate::keystore::KeyStore;
 use crate::repo::Repo;
-use crate::revision::Revision;
 use crate::rows::{StreamRow, TargetRow};
 use crate::unlogged_keys::UnloggedKeyStore;
 
@@ -23,6 +23,7 @@ use crate::unlogged_keys::UnloggedKeyStore;
 pub struct StreamService {
     pub(super) repo: Repo,
     pub(super) keys: Arc<dyn KeyStore>,
+    pub(super) page: PageSize,
     relay: OnceLock<Arc<dyn Relay>>,
     runtime: Mutex<HashMap<ObjectId, StreamRt>>,
     pub(super) feed: broadcast::Sender<Event>,
@@ -37,10 +38,20 @@ impl StreamService {
 
     /// A service over a private store for the rows and a `KeyStore` for every secret.
     pub fn with_keys(store: Arc<dyn UnloggedObjects>, keys: Arc<dyn KeyStore>) -> Arc<Self> {
+        Self::with_profile(store, keys, &Profile::standard())
+    }
+
+    /// Like `with_keys`, with the numbers of `profile` (the page size of the list).
+    pub fn with_profile(
+        store: Arc<dyn UnloggedObjects>,
+        keys: Arc<dyn KeyStore>,
+        profile: &Profile,
+    ) -> Arc<Self> {
         let (feed, _) = broadcast::channel(256);
         Arc::new(Self {
             repo: Repo::new(store),
             keys,
+            page: profile.page(),
             relay: OnceLock::new(),
             runtime: Mutex::new(HashMap::new()),
             feed,
@@ -68,7 +79,16 @@ impl StreamService {
 
     /// The revision of a stream: how often its row was written (the number a caller hands back as `expect`).
     pub async fn revision(&self, id: ObjectId) -> Result<Revision> {
-        Ok(Revision(self.row(id).await?.revision))
+        Ok(Revision::read(self.row(id).await?.revision))
+    }
+
+    /// Refuse with the current revision unless it is the one the caller saw (`None` = no check). Called with the write lock held.
+    pub(super) fn expect(row: &StreamRow, seen: Option<Revision>) -> Result<()> {
+        let now = Revision::read(row.revision);
+        match seen {
+            Some(s) if s != now => Err(Error::Conflict(now)),
+            _ => Ok(()),
+        }
     }
 
     pub(super) async fn row(&self, id: ObjectId) -> Result<StreamRow> {

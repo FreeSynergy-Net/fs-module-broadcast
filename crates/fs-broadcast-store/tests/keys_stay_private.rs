@@ -5,42 +5,14 @@
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use fs_broadcast_module::{
-    CancelToken, CheckResult, Error, ObjectId, Relay, RelayStatus, Streams, TargetSpec,
-};
+mod common;
+
+use fs_broadcast_module::{Error, ObjectId, Streams};
 use fs_broadcast_store::{Repo, StreamService};
 use fs_objects::traits::ActivityLog;
 use fs_objects::{ActivityFilter, TursoStore};
 
 const TARGET_KEY: &str = "T4-target-key-4f9a1c77";
-
-/// A relay that only listens nowhere: the service needs one to create a stream.
-struct Quiet;
-
-#[async_trait]
-impl Relay for Quiet {
-    fn ingest_base(&self) -> String {
-        "rtmp://127.0.0.1:1935/live".into()
-    }
-    fn can_record(&self) -> bool {
-        false
-    }
-    async fn is_own_address(&self, _: &str, _: u16) -> bool {
-        false
-    }
-    async fn stop_sender(&self, _: ObjectId) {}
-    async fn apply_target(&self, _: ObjectId, _: TargetSpec, _: bool) {}
-    async fn drop_target(&self, _: ObjectId) {}
-    async fn set_recording(&self, _: ObjectId, _: bool) {}
-    async fn status(&self, _: ObjectId) -> Option<RelayStatus> {
-        None
-    }
-    async fn check(&self, _: Vec<TargetSpec>, _: CancelToken) -> Vec<CheckResult> {
-        vec![]
-    }
-    async fn forget(&self, _: ObjectId) {}
-}
 
 fn leaks(text: &str, secrets: &[&str]) -> bool {
     secrets.iter().any(|s| text.contains(s))
@@ -54,7 +26,7 @@ async fn no_key_text_in_the_log_an_export_an_error_or_the_history() {
             .unwrap(),
     );
     let service = StreamService::new(store.clone());
-    assert!(service.attach(Arc::new(Quiet)));
+    assert!(service.attach(Arc::new(common::Quiet)));
 
     let created = service.create("T4 stream").await.unwrap();
     let publisher = created.publisher_key.expose().to_string();

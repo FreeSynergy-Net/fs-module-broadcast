@@ -8,14 +8,12 @@ use async_trait::async_trait;
 use super::handle::StreamService;
 use fs_broadcast_module::state::StreamEvent;
 use fs_broadcast_module::{
-    CheckResult, Created, Cursor, Error, Event, ObjectId, Page, Result, Secret, Status, Stream,
-    Streams, Target, keys, not_possible,
+    CheckResult, Created, Cursor, Error, Event, ObjectId, Page, Result, Revision, Secret, Status,
+    Stream, Streams, Target, keys, not_possible,
 };
 
 use crate::keystore::KeyHash;
 use crate::rows::StreamRow;
-
-const PAGE: usize = 100;
 
 fn clean_name(name: &str) -> Result<String> {
     let name = name.trim();
@@ -25,6 +23,82 @@ fn clean_name(name: &str) -> Result<String> {
         ));
     }
     Ok(name.to_string())
+}
+
+impl StreamService {
+    /// `rotate_key`, changing the stream only if it is still at the revision the caller saw (`None` = no check).
+    /// The revision is compared and bumped inside the one critical section of the write lock.
+    pub async fn rotate_key_if(&self, id: ObjectId, seen: Option<Revision>) -> Result<Secret> {
+        let relay = self.relay()?.clone();
+        let key = keys::generate()?;
+        {
+            let _w = self.repo.lock().await;
+            let row = self.row(id).await?;
+            Self::expect(&row, seen)?;
+            self.keys.set_publisher_hash(id, &KeyHash::of(&key)).await?;
+            // The row is written too: a new key is a change a reader must see as a new revision.
+            self.repo.put(&row).await?;
+        }
+        let seen = self.generation(id);
+        relay.stop_sender(id).await;
+        self.finish_sender(id, Some(seen)).await;
+        Ok(key)
+    }
+
+    /// `rename`, only if the stream is still at the revision the caller saw (`None` = no check), compared inside the write lock.
+    pub async fn rename_if(
+        &self,
+        id: ObjectId,
+        name: &str,
+        seen: Option<Revision>,
+    ) -> Result<Stream> {
+        let name = clean_name(name)?;
+        let _w = self.repo.lock().await;
+        let mut row = self.row(id).await?;
+        Self::expect(&row, seen)?;
+        row.name = name;
+        self.repo.put(&row).await?;
+        let view = self.stream_view(&row);
+        self.emit(Event::Stream(view.clone()));
+        Ok(view)
+    }
+
+    /// `delete`, only if the stream is still at the revision the caller saw (`None` = no check), compared inside the write lock.
+    pub async fn delete_if(&self, id: ObjectId, seen: Option<Revision>) -> Result<()> {
+        let relay = self.relay()?.clone();
+        let _w = self.repo.lock().await;
+        let row = self.row(id).await?;
+        Self::expect(&row, seen)?;
+        if let Some(rt) = self.rt().get_mut(&id) {
+            rt.apply(StreamEvent::DeleteAsked).map_err(Error::Refused)?;
+        }
+        relay.forget(id).await;
+        self.repo.delete(id).await?;
+        let targets: Vec<ObjectId> = row.targets.iter().map(|t| t.id).collect();
+        self.keys.forget_stream(id, &targets).await?;
+        self.rt().remove(&id);
+        for t in &row.targets {
+            self.emit(Event::Removed(t.id));
+        }
+        self.emit(Event::Removed(id));
+        Ok(())
+    }
+
+    /// `stop`, only if the stream is still at the revision the caller saw (`None` = no check), compared inside the write lock.
+    pub async fn stop_if(&self, id: ObjectId, seen: Option<Revision>) -> Result<Stream> {
+        let row = {
+            let _w = self.repo.lock().await;
+            let row = self.row(id).await?;
+            Self::expect(&row, seen)?;
+            row
+        };
+        self.cancel_check(id);
+        let seen = self.generation(id);
+        self.relay()?.stop_sender(id).await;
+        self.finish_sender(id, Some(seen)).await;
+        self.finish_check(id).await;
+        Ok(self.stream_view(&row))
+    }
 }
 
 #[async_trait]
@@ -39,7 +113,7 @@ impl Streams for StreamService {
         let items: Vec<_> = all
             .iter()
             .skip(start)
-            .take(PAGE)
+            .take(self.page.get())
             .map(|r| self.stream_view(r))
             .collect();
         let end = start + items.len();
@@ -88,57 +162,16 @@ impl Streams for StreamService {
     }
 
     async fn rotate_key(&self, id: ObjectId) -> Result<Secret> {
-        let relay = self.relay()?.clone();
-        let key = keys::generate()?;
-        {
-            let _w = self.repo.lock().await;
-            self.row(id).await?;
-            self.keys.set_publisher_hash(id, &KeyHash::of(&key)).await?;
-        }
-        let seen = self.generation(id);
-        relay.stop_sender(id).await;
-        self.finish_sender(id, Some(seen)).await;
-        Ok(key)
+        self.rotate_key_if(id, None).await
     }
-
     async fn rename(&self, id: ObjectId, name: &str) -> Result<Stream> {
-        let name = clean_name(name)?;
-        let _w = self.repo.lock().await;
-        let mut row = self.row(id).await?;
-        row.name = name;
-        self.repo.put(&row).await?;
-        let view = self.stream_view(&row);
-        self.emit(Event::Stream(view.clone()));
-        Ok(view)
+        self.rename_if(id, name, None).await
     }
-
     async fn delete(&self, id: ObjectId) -> Result<()> {
-        let relay = self.relay()?.clone();
-        let _w = self.repo.lock().await;
-        let row = self.row(id).await?;
-        if let Some(rt) = self.rt().get_mut(&id) {
-            rt.apply(StreamEvent::DeleteAsked).map_err(Error::Refused)?;
-        }
-        relay.forget(id).await;
-        self.repo.delete(id).await?;
-        let targets: Vec<ObjectId> = row.targets.iter().map(|t| t.id).collect();
-        self.keys.forget_stream(id, &targets).await?;
-        self.rt().remove(&id);
-        for t in &row.targets {
-            self.emit(Event::Removed(t.id));
-        }
-        self.emit(Event::Removed(id));
-        Ok(())
+        self.delete_if(id, None).await
     }
-
     async fn stop(&self, id: ObjectId) -> Result<Stream> {
-        let row = self.row(id).await?;
-        self.cancel_check(id);
-        let seen = self.generation(id);
-        self.relay()?.stop_sender(id).await;
-        self.finish_sender(id, Some(seen)).await;
-        self.finish_check(id).await;
-        Ok(self.stream_view(&row))
+        self.stop_if(id, None).await
     }
 
     async fn set_recording(&self, id: ObjectId, on: bool) -> Result<Stream> {
@@ -172,7 +205,7 @@ impl Streams for StreamService {
         url: &str,
         key: &str,
     ) -> Result<Target> {
-        self.add_target_inner(stream, name, url, key).await
+        self.add_target_if(stream, name, url, key, None).await
     }
     async fn edit_target(&self, id: ObjectId, name: &str, url: &str) -> Result<Target> {
         self.edit_target_inner(id, name, url).await
