@@ -68,6 +68,7 @@ impl Streams for StreamService {
             id: ObjectId::new(),
             name,
             recording: false,
+            revision: 0,
             targets: vec![],
         };
         {

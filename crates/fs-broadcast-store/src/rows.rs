@@ -16,6 +16,9 @@ pub struct StreamRow {
     pub name: String,
     /// Records when live.
     pub recording: bool,
+    /// How often the row was written (the revision a caller saw and hands back as `expect`); 0 for a row written before it existed.
+    #[serde(default)]
+    pub revision: u64,
     /// Its targets, in the order they were added.
     pub targets: Vec<TargetRow>,
 }

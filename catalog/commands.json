@@ -1,0 +1,251 @@
+{
+  "module": "broadcast",
+  "version": "0.0.1",
+  "contract": "broadcast",
+  "contract_version": "0.1.0",
+  "scope": "own-contract",
+  "form_source_level": 1,
+  "requires": [
+    {
+      "module": "person",
+      "required": true,
+      "at_least": "0.7.0"
+    }
+  ],
+  "commands": [
+    {
+      "capability": "stream.list",
+      "object": "Stream",
+      "activity": "Read",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.list",
+      "access": "read",
+      "params": [
+        {
+          "path": "cursor",
+          "type": "text",
+          "label": "broadcast.param.cursor",
+          "hint": "broadcast.hint.cursor",
+          "order": 1
+        }
+      ],
+      "help": {
+        "topic": "stream-list",
+        "text": {
+          "en": "List streams, one page at a time, in the order they were made. Optional: cursor (the next page). The answer is stream-list:<n> for the streams of the page, with :more when another page follows, and the cursor in the record. The streams themselves are the rows of the form rows.",
+          "de": "Listet Streams seitenweise auf, in der Reihenfolge, in der sie angelegt wurden. Wahlweise: cursor (naechste Seite). Die Antwort ist stream-list:<n> fuer die Streams der Seite, mit :more, wenn eine weitere Seite folgt, und dem Cursor im Datensatz. Die Streams selbst sind die Zeilen der Form rows."
+        }
+      }
+    },
+    {
+      "capability": "stream.get",
+      "object": "Stream",
+      "activity": "Read",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.get",
+      "access": "read",
+      "one_of": [
+        [
+          "id",
+          "record"
+        ]
+      ],
+      "params": [
+        {
+          "path": "id",
+          "type": "text",
+          "label": "broadcast.param.id",
+          "hint": "broadcast.hint.id",
+          "order": 1
+        }
+      ],
+      "help": {
+        "topic": "stream-get",
+        "text": {
+          "en": "Look up one stream by its id. The answer is its record and the word stream-found; the whole stream (name, state, the address senders connect to without any key, and its targets) is the form single-record with the id as scope. An unknown id is refused with unknown-record. Nothing is changed.",
+          "de": "Sucht einen Stream ueber seine Id. Die Antwort ist sein Datensatz und das Wort stream-found; der ganze Stream (Name, Zustand, die Adresse, zu der Sender verbinden, ohne jeden Schluessel, und seine Ziele) ist die Form single-record mit der Id als Bereich. Eine unbekannte Id wird mit unknown-record abgelehnt. Es wird nichts geaendert."
+        }
+      }
+    },
+    {
+      "capability": "stream.create",
+      "object": "Stream",
+      "activity": "Create",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.create",
+      "access": "write",
+      "params": [
+        {
+          "path": "name",
+          "type": "text",
+          "label": "broadcast.name",
+          "hint": "broadcast.hint.name",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "help": {
+        "topic": "stream-create",
+        "text": {
+          "en": "Create a stream with a name. The answer is the id of the new stream. The publisher key is made and kept only as a hash; how the owner is given the key once is not built yet (see the checklist of the module).",
+          "de": "Legt einen Stream mit einem Namen an. Die Antwort ist die Id des neuen Streams. Der Senderschluessel wird erzeugt und nur als Pruefwert gehalten; wie der Besitzer den Schluessel einmal erhaelt, ist noch nicht gebaut (siehe die Checkliste des Moduls)."
+        }
+      }
+    },
+    {
+      "capability": "stream.rename",
+      "object": "Stream",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.rename",
+      "access": "write",
+      "expect": "required",
+      "one_of": [
+        [
+          "id",
+          "record"
+        ]
+      ],
+      "params": [
+        {
+          "path": "id",
+          "type": "text",
+          "label": "broadcast.param.id",
+          "hint": "broadcast.hint.id",
+          "order": 1
+        },
+        {
+          "path": "name",
+          "type": "text",
+          "label": "broadcast.name",
+          "hint": "broadcast.hint.rename",
+          "order": 2,
+          "required": true
+        }
+      ],
+      "help": {
+        "topic": "stream-rename",
+        "text": {
+          "en": "Change the name of a stream. The revision the caller saw is required, carried in the expect slot of the call: if the stream changed since, nothing is written and the call answers conflict (409) with the revision it has now.",
+          "de": "Aendert den Namen eines Streams. Die Fassung, die der Aufrufer sah, ist Pflicht und steht im Feld expect des Aufrufs: hat sich der Stream seither geaendert, wird nichts geschrieben und der Aufruf antwortet conflict (409) mit der jetzigen Fassung."
+        }
+      }
+    },
+    {
+      "capability": "stream.stop",
+      "object": "Stream",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.stop",
+      "access": "write",
+      "expect": "required",
+      "one_of": [
+        [
+          "id",
+          "record"
+        ]
+      ],
+      "params": [
+        {
+          "path": "id",
+          "type": "text",
+          "label": "broadcast.param.id",
+          "hint": "broadcast.hint.id",
+          "order": 1
+        }
+      ],
+      "help": {
+        "topic": "stream-stop",
+        "text": {
+          "en": "End a running sender or a running check of a stream; the sender can connect again. The revision the caller saw is required in the expect slot.",
+          "de": "Beendet einen laufenden Sender oder eine laufende Pruefung eines Streams; der Sender kann sich wieder verbinden. Die Fassung, die der Aufrufer sah, ist Pflicht im Feld expect."
+        }
+      }
+    },
+    {
+      "capability": "stream.delete",
+      "object": "Stream",
+      "activity": "Delete",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.delete",
+      "access": "write",
+      "expect": "required",
+      "one_of": [
+        [
+          "id",
+          "record"
+        ]
+      ],
+      "params": [
+        {
+          "path": "id",
+          "type": "text",
+          "label": "broadcast.param.id",
+          "hint": "broadcast.hint.id",
+          "order": 1
+        }
+      ],
+      "help": {
+        "topic": "stream-delete",
+        "text": {
+          "en": "Delete a stream with its targets and its keys. Refused while the stream is live, interrupted or being checked. The revision the caller saw is required in the expect slot.",
+          "de": "Loescht einen Stream mit seinen Zielen und Schluesseln. Abgelehnt, solange der Stream live ist, unterbrochen ist oder geprueft wird. Die Fassung, die der Aufrufer sah, ist Pflicht im Feld expect."
+        }
+      }
+    },
+    {
+      "capability": "target.add",
+      "object": "Target",
+      "activity": "Create",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.target-add",
+      "access": "write",
+      "expect": "required",
+      "one_of": [
+        [
+          "id",
+          "record"
+        ]
+      ],
+      "params": [
+        {
+          "path": "id",
+          "type": "text",
+          "label": "broadcast.param.id",
+          "hint": "broadcast.hint.id",
+          "order": 1
+        },
+        {
+          "path": "name",
+          "type": "text",
+          "label": "broadcast.name",
+          "hint": "broadcast.hint.target-name",
+          "order": 2,
+          "required": true
+        },
+        {
+          "path": "url",
+          "type": "text",
+          "label": "broadcast.param.url",
+          "hint": "broadcast.hint.url",
+          "order": 3,
+          "required": true
+        },
+        {
+          "path": "key",
+          "type": "password",
+          "label": "broadcast.param.key",
+          "hint": "broadcast.hint.key",
+          "order": 4
+        }
+      ],
+      "help": {
+        "topic": "target-add",
+        "text": {
+          "en": "Add a target to a stream: a name, an address (rtmp:// or rtmps://, host and application, never the key) and, if the far end wants one, its key. The key is kept in a private store and never shown again. The address of the module's own relay is refused. The revision of the stream the caller saw is required in the expect slot.",
+          "de": "Fuegt einem Stream ein Ziel hinzu: einen Namen, eine Adresse (rtmp:// oder rtmps://, Rechner und Anwendung, nie der Schluessel) und, wenn die Gegenseite einen will, ihren Schluessel. Der Schluessel liegt in einem privaten Speicher und wird nie wieder gezeigt. Die Adresse des eigenen Relays des Moduls wird abgelehnt. Die Fassung des Streams, die der Aufrufer sah, ist Pflicht im Feld expect."
+        }
+      }
+    }
+  ]
+}

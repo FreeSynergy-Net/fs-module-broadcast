@@ -1,0 +1,41 @@
+[
+  {
+    "name": "rows",
+    "version": "1.0.0",
+    "type": "Stream",
+    "map": {
+      "items": "Stream",
+      "label": "name",
+      "columns": [
+        "state"
+      ]
+    },
+    "fields": {
+      "name": "text",
+      "state": "text"
+    }
+  },
+  {
+    "name": "single-record",
+    "version": "1.2.0",
+    "type": "Stream",
+    "map": {
+      "item": "Stream",
+      "label": "name",
+      "fields": [
+        "state",
+        "ingest",
+        "recording",
+        "target"
+      ],
+      "actions": []
+    },
+    "fields": {
+      "name": "text",
+      "state": "text",
+      "ingest": "text",
+      "recording": "text",
+      "target": "text"
+    }
+  }
+]

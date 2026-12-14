@@ -15,6 +15,7 @@ use tokio::sync::broadcast;
 use super::runtime::StreamRt;
 use crate::keystore::KeyStore;
 use crate::repo::Repo;
+use crate::revision::Revision;
 use crate::rows::{StreamRow, TargetRow};
 use crate::unlogged_keys::UnloggedKeyStore;
 
@@ -63,6 +64,11 @@ impl StreamService {
 
     pub(super) fn emit(&self, event: Event) {
         let _ = self.feed.send(event);
+    }
+
+    /// The revision of a stream: how often its row was written (the number a caller hands back as `expect`).
+    pub async fn revision(&self, id: ObjectId) -> Result<Revision> {
+        Ok(Revision(self.row(id).await?.revision))
     }
 
     pub(super) async fn row(&self, id: ObjectId) -> Result<StreamRow> {

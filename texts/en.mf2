@@ -1,0 +1,26 @@
+# Words of the broadcast module (Unicode MessageFormat 2). One entry per label of catalog/commands.json.
+# Source of truth; `fs-release pack-texts` packs it.
+broadcast = Broadcast
+broadcast.name = Name
+broadcast.state = State
+broadcast.ingest = Where senders connect
+broadcast.recording = Recording
+broadcast.target = Target
+broadcast.cmd.list = List streams
+broadcast.cmd.get = Open stream
+broadcast.cmd.create = New stream
+broadcast.cmd.rename = Rename stream
+broadcast.cmd.stop = Stop stream
+broadcast.cmd.delete = Delete stream
+broadcast.cmd.target-add = Add target
+broadcast.param.id = Stream
+broadcast.param.cursor = Next page
+broadcast.param.url = Address
+broadcast.param.key = Key
+broadcast.hint.id = The id of the stream
+broadcast.hint.cursor = The cursor the page before gave
+broadcast.hint.name = What the stream is called
+broadcast.hint.rename = The new name
+broadcast.hint.target-name = What the target is called
+broadcast.hint.url = rtmp:// or rtmps://, host and application, never the key
+broadcast.hint.key = The key of the far end; it is kept privately and never shown again

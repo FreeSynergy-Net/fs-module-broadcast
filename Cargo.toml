@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-broadcast-module", "crates/fs-broadcast-store", "crates/fs-broadcast-relay"]
+members = ["crates/fs-broadcast-module", "crates/fs-broadcast-store", "crates/fs-broadcast-relay", "crates/fs-broadcast-service"]
 
 [workspace.package]
 version = "0.0.1"

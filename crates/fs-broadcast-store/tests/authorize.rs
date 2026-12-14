@@ -50,6 +50,7 @@ async fn same_reads_for_a_wrong_key_an_unknown_stream_and_a_right_key() {
         id: ObjectId::new(),
         name: "s".into(),
         recording: false,
+        revision: 0,
         targets,
     };
     repo.put(&row).await.unwrap();

@@ -111,6 +111,9 @@ impl Repo {
 
     /// Write a row (new or changed). The caller holds [`Repo::lock`] when it read first.
     pub async fn put(&self, row: &StreamRow) -> Result<()> {
+        let mut row = row.clone();
+        row.revision = self.read_row(row.id).await?.map_or(0, |r| r.revision) + 1;
+        let row = &row;
         let mut env = Envelope::new(STREAM_TYPE, row.name.as_str());
         env.id = row.id;
         let obj = StoredObject::new(env, CONTENT_TYPE, serde_json::to_value(row).mapped()?);
