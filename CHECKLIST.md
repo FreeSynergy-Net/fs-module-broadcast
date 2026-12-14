@@ -34,4 +34,6 @@ These are the open items for this repo.
 - [ ] Before V1: a budget for wrong publisher keys per source; recording size caps and file mode 0600; one deadline per target exchange; bounds on live streams and targets; the remaining code defaults of the relay as profile data
 - [ ] Before V1: full test and full review of the relay with mutants (security module)
 
+- [ ] Windows runner: install ffmpeg and ffprobe in the Windows check (a step in the generated windows caller, data of the blueprint) so that the three ffmpeg tests of the relay (through the relay to two more relays and a recording, AV1 as enhanced RTMP, a target added while live) run there; until then they are skipped with a visible note on Windows only
+
 Prepared with the help of an AI assistant (Claude).

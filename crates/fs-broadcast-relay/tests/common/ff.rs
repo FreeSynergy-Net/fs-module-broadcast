@@ -16,6 +16,12 @@ pub fn skip() -> bool {
             .stderr(Stdio::null())
             .status()
             .is_ok_and(|s| s.success());
+        if !ok && cfg!(windows) {
+            // The Windows runner has no ffmpeg yet (a card in CHECKLIST.md): the test is skipped with a visible note there,
+            // never on Linux, where a missing tool stays a hard failure.
+            eprintln!("SKIPPED: {tool} not found on this Windows runner; this test needs ffmpeg and ffprobe");
+            return true;
+        }
         assert!(
             ok,
             "{tool} is needed for this test; install it or set TEST_FS_BROADCAST_NO_FFMPEG=1"
