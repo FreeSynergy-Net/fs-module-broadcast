@@ -1,0 +1,31 @@
+[package]
+name = "fs-broadcast-module"
+description = "The broadcast module: stream and target kinds, the state machines, the refusals of the contract, URL value objects and the ports Relay, Gate, RecordingSink and Streams"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[lib]
+name = "fs_broadcast_module"
+
+[dependencies]
+# ObjectId and Timestamp (the same model crate fs-objects stands on); no storage here.
+fs-object-model = { version = "0.2.1", registry = "freesynergy" }
+# The provider rule (Unsupported, Capabilities); renamed R-2: fs-interfaces -> fs-kernel-interfaces.
+fs-kernel-interfaces = { version = "0.7.0", registry = "freesynergy" }
+thiserror = "2"
+async-trait = "0.1"
+tokio = { version = "1", features = ["sync", "rt"] }
+sha2 = "0.10"
+subtle = "2"
+getrandom = "0.3"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
