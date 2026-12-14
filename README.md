@@ -9,7 +9,11 @@ Working version, only lightly tested, may change. Stage 1 of the move (MB-4) is 
 - `fs-broadcast-module`: the kinds and rules (stream and target states, refusals, URL value objects) and the ports `Relay`, `Gate`, `RecordingSink`, `Streams`.
 - `fs-broadcast-store`: the ports over a private store without an activity log, and the port `KeyStore` (publisher-key hashes and target keys never go into logged objects, logs, errors or exports).
 - `fs-broadcast-relay`: RTMP in, RTMP/RTMPS out, FLV recording, frames untouched. A security crate (sockets, TLS, hostile input); it was moved whole with its tests.
-- `fs-broadcast-service`: the module as a service (forms rows and single-record, a first set of commands). The publisher key is not delivered yet, so a created stream cannot be published to yet.
+- `fs-broadcast-service`: the module as a service (forms rows and single-record, commands stream.list/get/create/rename/stop/delete/rotate-key and target.add). The publisher key of a new or rotated stream is handed over once, as the value `publisher-key` of the first read of the stream, and never again.
+
+The numbers (relay limits, grace time, page size) are data in `data/*.toml`; the hard limits against hostile peers are floors in code that a profile can only tighten. Changes to a stream take the revision the caller saw and are compared inside the store's lock.
+
+Known gaps: only some commands exist (no check, recording or target edit commands yet); a restart before the owner read the key forgets it (rotate then); the rows (names, addresses) are in the private store without an activity log, only the secrets must stay out of it; some smaller limits are still code defaults.
 
 Only the module's own relay is a target; real targets (stream services) come later as connection packages, after the vault review. The test with a real ffmpeg publisher is skipped when `TEST_FS_BROADCAST_NO_FFMPEG` is set. See CHECKLIST.md for what is open.
 

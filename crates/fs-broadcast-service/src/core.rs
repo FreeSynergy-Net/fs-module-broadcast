@@ -25,14 +25,16 @@ use crate::args::read_id;
 use crate::catalog::declared;
 use crate::errors::refusal_of;
 use crate::forms::{
-    COMMAND_CREATE, COMMAND_DELETE, COMMAND_GET, COMMAND_LIST, COMMAND_RENAME, COMMAND_STOP,
-    COMMAND_TARGET_ADD, LEVEL, PROVIDER, Served, refuse, served,
+    COMMAND_CREATE, COMMAND_DELETE, COMMAND_GET, COMMAND_LIST, COMMAND_RENAME, COMMAND_ROTATE_KEY,
+    COMMAND_STOP, COMMAND_TARGET_ADD, LEVEL, PROVIDER, Served, refuse, served,
 };
+use crate::one_time::OneTimeKeys;
 use crate::rows::{row, whole};
 
 /// The broadcast module over its streams, and the rules that say who may.
 pub struct BroadcastCore {
     pub(crate) streams: Arc<StreamService>,
+    pub(crate) once: OneTimeKeys,
     rules: Box<dyn RightsRules>,
     declared: Declaration,
 }
@@ -43,6 +45,7 @@ impl BroadcastCore {
     pub fn new(streams: Arc<StreamService>, rules: Box<dyn RightsRules>) -> Self {
         Self {
             streams,
+            once: OneTimeKeys::default(),
             rules,
             declared: declared(),
         }
@@ -81,7 +84,7 @@ impl BroadcastCore {
     }
 
     /// One stream, by its id as the scope.
-    async fn record_page(&self, scope: &str) -> Result<Page, Refusal> {
+    pub(crate) async fn record_page(&self, scope: &str) -> Result<Page, Refusal> {
         let id = read_id(scope)?;
         let found = self
             .streams
@@ -95,8 +98,10 @@ impl BroadcastCore {
             .await
             .map_err(|e| refusal_of(&e))?;
         let targets = self.streams.targets(id).await.map_err(|e| refusal_of(&e))?;
+        // The key made or rotated a moment ago is handed over with the first read of the stream and is gone after it.
+        let key = self.once.take(id);
         let mut page = Page::default();
-        page.records = vec![whole(&found, revision, &targets)];
+        page.records = vec![whole(&found, revision, &targets, key.as_ref())];
         page.total = Some(1);
         Ok(page)
     }
@@ -160,6 +165,7 @@ impl ModuleCore for BroadcastCore {
             COMMAND_CREATE => self.create(c).await,
             COMMAND_RENAME => self.rename(c).await,
             COMMAND_STOP => self.stop(c).await,
+            COMMAND_ROTATE_KEY => self.rotate_key(c).await,
             COMMAND_DELETE => self.delete(c).await,
             COMMAND_TARGET_ADD => self.target_add(c).await,
             other => Err(refuse(

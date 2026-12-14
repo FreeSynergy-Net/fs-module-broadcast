@@ -18,18 +18,22 @@ mod compose;
 mod core;
 mod errors;
 mod forms;
+mod one_time;
 mod revision;
 mod rows;
 mod service;
 mod start;
 mod writes;
 
+#[cfg(test)]
+mod delivery_tests;
+
 pub use catalog::{COMMANDS, FORMS};
 pub use compose::{build, build_over};
 pub use core::BroadcastCore;
 pub use forms::{
-    COMMAND_CREATE, COMMAND_DELETE, COMMAND_GET, COMMAND_LIST, COMMAND_RENAME, COMMAND_STOP,
-    COMMAND_TARGET_ADD, FORM_RECORD, FORM_ROWS, LEVEL, PROGRAM, PROVIDER,
+    COMMAND_CREATE, COMMAND_DELETE, COMMAND_GET, COMMAND_LIST, COMMAND_RENAME, COMMAND_ROTATE_KEY,
+    COMMAND_STOP, COMMAND_TARGET_ADD, FORM_RECORD, FORM_ROWS, LEVEL, PROGRAM, PROVIDER,
 };
 pub use service::BroadcastService;
 pub use start::BroadcastModule;

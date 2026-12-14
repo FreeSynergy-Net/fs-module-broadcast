@@ -30,6 +30,8 @@ pub const COMMAND_RENAME: &str = "stream.rename";
 pub const COMMAND_STOP: &str = "stream.stop";
 /// `stream.delete`: removes a stream with its targets at the revision the caller saw.
 pub const COMMAND_DELETE: &str = "stream.delete";
+/// `stream.rotate-key`: a new publisher key; the old one stops at once and a running sender is ended. The new key is handed over once.
+pub const COMMAND_ROTATE_KEY: &str = "stream.rotate-key";
 /// `target.add`: a new target (own relay only is a card; the key is a field that is never shown again).
 pub const COMMAND_TARGET_ADD: &str = "target.add";
 

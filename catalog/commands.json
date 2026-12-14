@@ -87,8 +87,8 @@
       "help": {
         "topic": "stream-create",
         "text": {
-          "en": "Create a stream with a name. The answer is the id of the new stream. The publisher key is made and kept only as a hash; how the owner is given the key once is not built yet (see the checklist of the module).",
-          "de": "Legt einen Stream mit einem Namen an. Die Antwort ist die Id des neuen Streams. Der Senderschluessel wird erzeugt und nur als Pruefwert gehalten; wie der Besitzer den Schluessel einmal erhaelt, ist noch nicht gebaut (siehe die Checkliste des Moduls)."
+          "en": "Create a stream with a name. The answer is the id of the new stream. The publisher key is made and kept only as a hash; it is handed over ONCE: the first read of the form single-record of the new stream shows it in the value publisher-key, a second read never does. Write it down then; if it is lost, use stream.rotate-key.",
+          "de": "Legt einen Stream mit einem Namen an. Die Antwort ist die Id des neuen Streams. Der Senderschluessel wird erzeugt und nur als Pruefwert gehalten; er wird EINMAL uebergeben: das erste Lesen der Form single-record des neuen Streams zeigt ihn im Wert publisher-key, ein zweites Lesen nie. Dann aufschreiben; ist er verloren, stream.rotate-key benutzen."
         }
       }
     },
@@ -159,6 +159,37 @@
         "text": {
           "en": "End a running sender or a running check of a stream; the sender can connect again. The revision the caller saw is required in the expect slot.",
           "de": "Beendet einen laufenden Sender oder eine laufende Pruefung eines Streams; der Sender kann sich wieder verbinden. Die Fassung, die der Aufrufer sah, ist Pflicht im Feld expect."
+        }
+      }
+    },
+    {
+      "capability": "stream.rotate-key",
+      "object": "Stream",
+      "activity": "Update",
+      "call": "FormSource.invoke",
+      "label": "broadcast.cmd.rotate-key",
+      "access": "write",
+      "expect": "required",
+      "one_of": [
+        [
+          "id",
+          "record"
+        ]
+      ],
+      "params": [
+        {
+          "path": "id",
+          "type": "text",
+          "label": "broadcast.param.id",
+          "hint": "broadcast.hint.id",
+          "order": 1
+        }
+      ],
+      "help": {
+        "topic": "stream-rotate-key",
+        "text": {
+          "en": "Make a new publisher key for a stream. The old key stops working at once and a running sender is ended. The new key is handed over ONCE with the next read of the form single-record of the stream (value publisher-key), then never again. The revision the caller saw is required in the expect slot.",
+          "de": "Erzeugt einen neuen Senderschluessel fuer einen Stream. Der alte Schluessel gilt sofort nicht mehr und ein laufender Sender wird beendet. Der neue Schluessel wird EINMAL beim naechsten Lesen der Form single-record des Streams uebergeben (Wert publisher-key), danach nie wieder. Die Fassung, die der Aufrufer sah, ist Pflicht im Feld expect."
         }
       }
     },

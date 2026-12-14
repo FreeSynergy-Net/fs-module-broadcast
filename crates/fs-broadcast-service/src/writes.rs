@@ -19,10 +19,11 @@ use crate::core::BroadcastCore;
 use crate::errors::refusal_of;
 use crate::forms::refuse;
 use crate::revision::revision_of;
+use fs_broadcast_module::Revision;
 
 impl BroadcastCore {
-    /// The stream a call names, after the revision the caller saw was found to be the current one.
-    async fn seen(&self, c: &Invocation, id: Option<&String>) -> Result<ObjectId, Refusal> {
+    /// The stream a call names and the revision the caller saw; the store compares it inside its write lock.
+    fn seen(c: &Invocation, id: Option<&String>) -> Result<(ObjectId, Revision), Refusal> {
         let id = target(c, id)?;
         let seen = c
             .expected_revision()
@@ -37,18 +38,7 @@ impl BroadcastCore {
                     ),
                 )
             })?;
-        let now = self
-            .streams
-            .revision(id)
-            .await
-            .map_err(|e| refusal_of(&e))?;
-        if now != seen {
-            return Err(refuse(
-                kinds::CONFLICT,
-                format!("changed by someone else (revision {})", now.number()),
-            ));
-        }
-        Ok(id)
+        Ok((id, seen))
     }
 
     pub(crate) async fn create(&self, c: &Invocation) -> Result<Applied, Refusal> {
@@ -62,16 +52,17 @@ impl BroadcastCore {
             .create(got.get("name").map_or("", String::as_str))
             .await
             .map_err(|e| refusal_of(&e))?;
-        // The publisher key is in `made` once and goes no further here: its delivery is a card (CHECKLIST.md).
+        // The publisher key is held for the one hand-over (`one_time.rs`); it is not in the answer, which may be logged.
+        self.once.put(made.stream.id, made.publisher_key);
         Ok(done(&made.stream.id.to_string(), "stream-created"))
     }
 
     pub(crate) async fn rename(&self, c: &Invocation) -> Result<Applied, Refusal> {
         let got = collect(&c.args, &RENAME_ARGS)?;
-        let id = self.seen(c, got.get("id")).await?;
+        let (id, seen) = Self::seen(c, got.get("id"))?;
         let renamed = self
             .streams
-            .rename(id, got.get("name").map_or("", String::as_str))
+            .rename_if(id, got.get("name").map_or("", String::as_str), Some(seen))
             .await
             .map_err(|e| refusal_of(&e))?;
         Ok(done(&renamed.id.to_string(), "stream-renamed"))
@@ -79,31 +70,53 @@ impl BroadcastCore {
 
     pub(crate) async fn stop(&self, c: &Invocation) -> Result<Applied, Refusal> {
         let got = collect(&c.args, &ID_ARGS)?;
-        let id = self.seen(c, got.get("id")).await?;
-        let stopped = self.streams.stop(id).await.map_err(|e| refusal_of(&e))?;
+        let (id, seen) = Self::seen(c, got.get("id"))?;
+        let stopped = self
+            .streams
+            .stop_if(id, Some(seen))
+            .await
+            .map_err(|e| refusal_of(&e))?;
         Ok(done(&stopped.id.to_string(), "stream-stopped"))
     }
 
     pub(crate) async fn delete(&self, c: &Invocation) -> Result<Applied, Refusal> {
         let got = collect(&c.args, &ID_ARGS)?;
-        let id = self.seen(c, got.get("id")).await?;
-        self.streams.delete(id).await.map_err(|e| refusal_of(&e))?;
+        let (id, seen) = Self::seen(c, got.get("id"))?;
+        self.streams
+            .delete_if(id, Some(seen))
+            .await
+            .map_err(|e| refusal_of(&e))?;
+        self.once.drop_stream(id);
         Ok(done(&id.to_string(), "stream-deleted"))
     }
 
     pub(crate) async fn target_add(&self, c: &Invocation) -> Result<Applied, Refusal> {
         let got = collect(&c.args, &TARGET_ADD_ARGS)?;
-        let id = self.seen(c, got.get("id")).await?;
+        let (id, seen) = Self::seen(c, got.get("id"))?;
         let added = self
             .streams
-            .add_target(
+            .add_target_if(
                 id,
                 got.get("name").map_or("", String::as_str),
                 got.get("url").map_or("", String::as_str),
                 got.get("key").map_or("", String::as_str),
+                Some(seen),
             )
             .await
             .map_err(|e| refusal_of(&e))?;
         Ok(done(&added.id.to_string(), "target-added"))
+    }
+
+    pub(crate) async fn rotate_key(&self, c: &Invocation) -> Result<Applied, Refusal> {
+        let got = collect(&c.args, &ID_ARGS)?;
+        let (id, seen) = Self::seen(c, got.get("id"))?;
+        let key = self
+            .streams
+            .rotate_key_if(id, Some(seen))
+            .await
+            .map_err(|e| refusal_of(&e))?;
+        // Handed over once with the next read of the stream, like the key of a new stream.
+        self.once.put(id, key);
+        Ok(done(&id.to_string(), "stream-key-rotated"))
     }
 }

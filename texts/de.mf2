@@ -24,3 +24,5 @@ broadcast.hint.rename = Der neue Name
 broadcast.hint.target-name = Wie das Ziel heisst
 broadcast.hint.url = rtmp:// oder rtmps://, Rechner und Anwendung, nie der Schluessel
 broadcast.hint.key = Der Schluessel der Gegenseite; er wird privat gehalten und nie wieder gezeigt
+broadcast.cmd.rotate-key = Neuer Senderschluessel
+broadcast.publisher-key = Senderschluessel (nur einmal gezeigt)

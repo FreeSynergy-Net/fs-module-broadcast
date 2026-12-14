@@ -24,3 +24,5 @@ broadcast.hint.rename = The new name
 broadcast.hint.target-name = What the target is called
 broadcast.hint.url = rtmp:// or rtmps://, host and application, never the key
 broadcast.hint.key = The key of the far end; it is kept privately and never shown again
+broadcast.cmd.rotate-key = New publisher key
+broadcast.publisher-key = Publisher key (shown once)

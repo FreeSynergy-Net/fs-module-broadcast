@@ -19,6 +19,10 @@ pub(crate) fn refusal_of(why: &Error) -> Refusal {
         Error::Refused(_) | Error::InvalidUrl(_) | Error::InvalidInput(_) => {
             refuse(kinds::REJECTED, why.to_string())
         }
+        Error::Conflict(now) => refuse(
+            kinds::CONFLICT,
+            format!("changed by someone else (revision {})", now.number()),
+        ),
         Error::Unsupported(_) => refuse(kinds::UNSUPPORTED, why.to_string()),
         Error::NoRelay | Error::Store | Error::Corrupt => refuse(kinds::INTERNAL, why.to_string()),
     }

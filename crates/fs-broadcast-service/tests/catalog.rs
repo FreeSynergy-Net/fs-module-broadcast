@@ -1,8 +1,8 @@
 //! The catalog the module ships: every command the core answers is declared, every form it serves is declared, and no param is a key shown back.
 
 use fs_broadcast_service::{
-    COMMAND_CREATE, COMMAND_DELETE, COMMAND_GET, COMMAND_LIST, COMMAND_RENAME, COMMAND_STOP,
-    COMMAND_TARGET_ADD, COMMANDS, FORMS,
+    COMMAND_CREATE, COMMAND_DELETE, COMMAND_GET, COMMAND_LIST, COMMAND_RENAME, COMMAND_ROTATE_KEY,
+    COMMAND_STOP, COMMAND_TARGET_ADD, COMMANDS, FORMS,
 };
 
 #[test]
@@ -19,6 +19,7 @@ fn every_command_of_the_core_is_declared_with_help_in_both_languages() {
         COMMAND_GET,
         COMMAND_CREATE,
         COMMAND_RENAME,
+        COMMAND_ROTATE_KEY,
         COMMAND_STOP,
         COMMAND_DELETE,
         COMMAND_TARGET_ADD,
@@ -41,6 +42,9 @@ fn every_command_of_the_core_is_declared_with_help_in_both_languages() {
 fn the_forms_show_no_key_field() {
     let forms: serde_json::Value = serde_json::from_str(FORMS).unwrap();
     let text = forms.to_string();
-    assert!(!text.contains("\"key\""));
+    assert!(
+        !text.contains("\"key\""),
+        "no field named key (the one-time value is publisher-key)"
+    );
     assert!(text.contains("rows") && text.contains("single-record"));
 }

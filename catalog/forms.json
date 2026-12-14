@@ -25,6 +25,7 @@
       "fields": [
         "state",
         "ingest",
+        "publisher-key",
         "recording",
         "target"
       ],
@@ -35,7 +36,8 @@
       "state": "text",
       "ingest": "text",
       "recording": "text",
-      "target": "text"
+      "target": "text",
+      "publisher-key": "text"
     }
   }
 ]

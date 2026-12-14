@@ -4,11 +4,12 @@
 //! delivers the values as text. A target is one read-only `target` value (`name url state`), in the order they were added. A key is
 //! never a value: only `key-set` says that one is kept.
 
-use fs_broadcast_module::{Stream, StreamState, Target, TargetState};
-use fs_broadcast_store::Revision;
+use fs_broadcast_module::{Revision, Secret, Stream, StreamState, Target, TargetState};
 use fs_kernel_interfaces::module::{RecordView, Value};
 
-use crate::forms::{COMMAND_DELETE, COMMAND_RENAME, COMMAND_STOP, COMMAND_TARGET_ADD};
+use crate::forms::{
+    COMMAND_DELETE, COMMAND_RENAME, COMMAND_ROTATE_KEY, COMMAND_STOP, COMMAND_TARGET_ADD,
+};
 use crate::revision::token_of;
 
 fn value(path: &str, text: &str) -> Value {
@@ -47,6 +48,7 @@ fn shell(stream: &Stream, revision: Revision, mut values: Vec<Value>) -> RecordV
     view.may = vec![
         COMMAND_RENAME.to_owned(),
         COMMAND_STOP.to_owned(),
+        COMMAND_ROTATE_KEY.to_owned(),
         COMMAND_DELETE.to_owned(),
         COMMAND_TARGET_ADD.to_owned(),
     ];
@@ -61,11 +63,20 @@ pub(crate) fn row(stream: &Stream, revision: Revision) -> RecordView {
 
 /// The whole stream: name, state, the address senders connect to (no key), whether it records, and one `target` value per target.
 #[must_use]
-pub(crate) fn whole(stream: &Stream, revision: Revision, targets: &[Target]) -> RecordView {
+pub(crate) fn whole(
+    stream: &Stream,
+    revision: Revision,
+    targets: &[Target],
+    key: Option<&Secret>,
+) -> RecordView {
     let mut values = vec![
         value("ingest", &stream.ingest_url),
         value("recording", if stream.recording { "yes" } else { "no" }),
     ];
+    // The publisher key of a stream made or rotated a moment ago, handed over once (see `one_time.rs`); never again.
+    if let Some(key) = key {
+        values.push(value("publisher-key", key.expose()));
+    }
     for t in targets {
         values.push(value(
             "target",

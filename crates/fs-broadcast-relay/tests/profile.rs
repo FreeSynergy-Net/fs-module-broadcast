@@ -27,17 +27,32 @@ fn a_profile_may_tighten_every_limit() {
         .replace("max_connections = 64", "max_connections = 8")
         .replace("idle_timeout_secs = 30", "idle_timeout_secs = 5");
     let l = RelayProfile::from_toml(&p).unwrap().limits();
-    assert_eq!((l.max_connections, l.idle_timeout), (8, Duration::from_secs(5)));
+    assert_eq!(
+        (l.max_connections, l.idle_timeout),
+        (8, Duration::from_secs(5))
+    );
 }
 
 #[test]
 fn a_profile_may_never_weaken_a_limit() {
     for (from, to, name) in [
-        ("max_connections = 64", "max_connections = 65", "max_connections"),
+        (
+            "max_connections = 64",
+            "max_connections = 65",
+            "max_connections",
+        ),
         ("max_chunk = 16777216", "max_chunk = 16777217", "max_chunk"),
         ("max_amf = 8192", "max_amf = 8193", "max_amf"),
-        ("write_stall_secs = 60", "write_stall_secs = 61", "write_stall_secs"),
-        ("idle_timeout_secs = 30", "idle_timeout_secs = 31", "idle_timeout_secs"),
+        (
+            "write_stall_secs = 60",
+            "write_stall_secs = 61",
+            "write_stall_secs",
+        ),
+        (
+            "idle_timeout_secs = 30",
+            "idle_timeout_secs = 31",
+            "idle_timeout_secs",
+        ),
     ] {
         let p = TIGHT.replace(from, to);
         assert_eq!(
