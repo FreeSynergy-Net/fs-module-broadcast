@@ -70,3 +70,5 @@ Prepared with the help of an AI assistant (Claude).
 - [ ] 21.12. Who may stream behind a gate port · The publisher-key check of the streaming ingest stays behind the module's gate port; the relay only asks it
 - [ ] 21.12. Windows runner: install ffmpeg and ffprobe in the Windows check, so the three ffmpeg relay tests run there · Today they are skipped on Windows with a visible note; the step belongs in the generated Windows caller.
 - [ ] 21.12. Windows: the relay test tests/windows.rs and the Windows job must be green on the first CI run
+- [ ] 21.12. Broadcast form source · rows of targets, single-record stream, commands restream.add, stream.check, stream.stop, recording.start and target on or off; Adapter pattern
+- [ ] 21.12. Security review of the relay and the message guard · the relay is a security crate: one normal review before landing, then full test, full review and mutation tests before V1
