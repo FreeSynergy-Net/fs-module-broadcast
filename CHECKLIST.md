@@ -41,3 +41,32 @@ These are the open items for this repo.
 - [ ] After CN-1: a platform channel or mailing list as a broadcast TARGET kind (one more kind behind the target trait, limits as a profile per `CONTRACT-connection.md`; plan `PLAN-cooperation-platforms.md` rev 9)
 
 Prepared with the help of an AI assistant (Claude).
+- [ ] 21.12. A restart before the owner reads the publisher key forgets it, so the owner must rotate
+- [ ] 21.12. Before the first tag: small chunk and message limits, because today 16 MiB is reserved per connection before authentication, times 64 connections
+- [ ] 21.12. Before the first tag: the door and command log must not record the arguments of target.add (the target key) · Mark the argument secret and add a test row beside the key-privacy test.
+- [ ] 21.12. Before the first tag: the one-time publisher key may be read only by a person in person · Never consumed or seen by an AI or by a module seat acting for the owner; add a test row.
+- [ ] 21.12. Broadcast gates before its tag · pre-auth limits, non-loopback bind, the door argument secrecy, the person key read in person, queue floors
+- [ ] 21.12. Broadcast module · Module landed; relay work and the platform target card still open (started)
+- [ ] 21.12. Broadcast platform card · card 359c856 needs a row for landing; the next checklist commit fixes the date prefix and the wording of the contract file names (started)
+- [ ] 21.12. Decide whether names and addresses move from the private unlogged store into logged AS2 objects (secrets stay out of the log) (decision needed)
+- [ ] 21.12. Drop the capnp dependencies of the legacy server, client and binary with the move · The legacy binaries fs-broadcast-server, -client, -simple and -bin are not moved (programs hold no code).
+- [ ] 21.12. More service commands: stream.check, recording on and off, target edit, key, enable and remove · Key rotation is done; the store already offers the rest.
+- [ ] 21.12. Move the rtmp watch card into the module checklist
+- [ ] 21.12. Only the module's own relay is a target for now; no real stream service before the vault review (cut M3) (decision needed)
+- [ ] 21.12. Platform channel or mailing list as a broadcast target · One more kind behind the target trait, limits as a profile, after the common connection base exists
+- [ ] 21.12. Question: four-crate split right, relay moved whole, service re-cut to module handlers (decision needed)
+- [ ] 21.12. queue_bytes and record_queue_bytes of the relay pacing get a ceiling under the tighten-only floors of the relay profile
+- [ ] 21.12. Re-check the upgrades named in MB-0 on the pinned set; the dev [patch] block goes before any release
+- [ ] 21.12. Remaining code defaults: name limit (200 characters), key limit (1024), address limit (2 KiB), feed buffer (256), relay TLS and protocol constants · Move them into the settings profile store later.
+- [ ] 21.12. Retire or keep the draft streaming contract file · Draft with no other consumer; card to retire or reduce to the kinds (decision needed)
+- [ ] 21.12. Secret field type in the form contract, so the frontend shows the publisher key as a secret · Waits for the form contract change.
+- [ ] 21.12. Secrets: legacy secret file in the store, or behind the vault door from the start (decision needed)
+- [ ] 21.12. Source tag or main head for the move · Tag v0.0.2 versus main commit; differs only by a checklist commit (decision needed)
+- [ ] 21.12. Stage 2: the kind BroadcastEvent (a broadcast is an event with a source and targets), the licence check may(Distribute), and the media kinds · Waits for fs-kernel-types 0.1.13.
+- [ ] 21.12. Stream keys must not sit in the versioned store · Target keys and the publisher-key hash go behind one key store port with a private unlogged backing; never in object history, logs or exports; a test row checks no key text appears
+- [ ] 21.12. Streams and Gate implementation lives in the store crate; cut gate and runtime state into their own objects with stage 2
+- [ ] 21.12. The vault door replaces the backing of KeyStore (today an unlogged key book) · No vault tag before M1 to M6.
+- [ ] 21.12. Watch the rml_rtmp 0.8 crate (no release since 2023-04-29) · It stays behind the relay's own trait; it parses hostile input, so check a maintained alternative before V1 and keep the hostile and race tests.
+- [ ] 21.12. Who may stream behind a gate port · The publisher-key check of the streaming ingest stays behind the module's gate port; the relay only asks it
+- [ ] 21.12. Windows runner: install ffmpeg and ffprobe in the Windows check, so the three ffmpeg relay tests run there · Today they are skipped on Windows with a visible note; the step belongs in the generated Windows caller.
+- [ ] 21.12. Windows: the relay test tests/windows.rs and the Windows job must be green on the first CI run
