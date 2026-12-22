@@ -8,10 +8,10 @@
 use std::time::Instant;
 
 use broadcast_core::Profile;
-use rtmp_runtime::amf0::Amf0Limits;
-use rtmp_runtime::chunk::ChunkLimits;
 use rtmp_runtime::server::{RtmpServerConfig, ServerLimits, ServerSession};
 use tokio::io::AsyncReadExt;
+
+use crate::wire::{amf_of, chunk_of};
 use tokio::net::TcpStream;
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -45,17 +45,9 @@ pub async fn serve(shared: Arc<Shared>, mut io: TcpStream, permit: OwnedSemaphor
 
 /// The engine's configuration: every bound comes from the profile (data with floors), none from the crate.
 fn config_of(lim: &Limits) -> RtmpServerConfig {
-    let chunk = ChunkLimits::for_profile(Profile::Server)
-        .with_max_chunk_size(lim.max_chunk)
-        .with_max_message_len(u32::try_from(lim.max_message).unwrap_or(u32::MAX))
-        .with_max_csids(lim.max_csids)
-        .with_max_in_progress_bytes(lim.max_in_progress_bytes);
-    let amf = Amf0Limits::for_profile(Profile::Server)
-        .with_max_depth(lim.max_amf_depth)
-        .with_max_values(lim.max_amf_values);
     let limits = ServerLimits::for_profile(Profile::Server)
-        .with_chunk(chunk)
-        .with_amf0(amf)
+        .with_chunk(chunk_of(lim))
+        .with_amf0(amf_of(lim))
         .with_max_command_len(lim.max_amf);
     RtmpServerConfig::for_profile(Profile::Server).with_limits(limits)
 }

@@ -10,7 +10,7 @@ use fs_broadcast_module::{CancelToken, CheckResult, KeyCheck, Note, TargetSpec};
 use tokio::task::JoinSet;
 
 use super::Shared;
-use crate::wire::{Client, DialFailure, Dialer, PublishOutcome};
+use crate::wire::{Client, DialFailure, Dialer, Opened};
 
 /// Run the checks; a cancel (a sender connecting, `stop`) ends the unfinished ones.
 pub async fn run_checks(
@@ -65,35 +65,24 @@ async fn check_one(dialer: &Dialer, spec: &TargetSpec) -> CheckResult {
         Err(DialFailure::Tls) => return fail(r, Note::TlsFailed),
     };
     r.reached = true;
-    let mut client = match Client::open(io, dialer.limits()).await {
-        Ok(c) => c,
-        Err(e) => return fail(r, e.note()),
-    };
-    match client.connect(spec.url.app(), &spec.url.to_string()).await {
-        Ok(true) => {}
-        Ok(false) => return fail(r, Note::ConnectRefused),
-        Err(e) => return fail(r, e.note()),
-    }
-    let Some(key) = &spec.key else {
-        r.notes.push(Note::NoKeyToTry);
-        client.close().await;
-        return r;
-    };
-    if !spec.url.is_secure() {
+    let key = spec.key.as_ref().map(|k| k.expose());
+    if key.is_some() && !spec.url.is_secure() {
         r.notes.push(Note::KeyTravelsReadable);
     }
-    match client.publish(key.expose()).await {
-        Ok(PublishOutcome::Accepted) => {
-            r.key = KeyCheck::Accepted;
-            r.notes.push(Note::KeyAccepted);
-        }
-        Ok(PublishOutcome::Refused) => {
+    match Client::open(io, dialer.limits(), spec.url.app(), &spec.url.to_string(), key).await {
+        Ok(Opened::ConnectRefused) => r.notes.push(Note::ConnectRefused),
+        Ok(Opened::ConnectOnly) => r.notes.push(Note::NoKeyToTry),
+        Ok(Opened::PublishRefused) => {
             r.key = KeyCheck::Rejected;
             r.notes.push(Note::PublishRefused);
         }
+        Ok(Opened::Ready(mut client)) => {
+            r.key = KeyCheck::Accepted;
+            r.notes.push(Note::KeyAccepted);
+            client.close().await;
+        }
         Err(e) => r.notes.push(e.note()),
     }
-    client.close().await;
     r
 }
 

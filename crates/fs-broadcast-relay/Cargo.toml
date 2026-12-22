@@ -20,8 +20,6 @@ test-hooks = []
 
 [dependencies]
 fs-broadcast-module = { path = "../fs-broadcast-module", version = "0.0.1", registry = "freesynergy" }
-# WATCH: unreleased since 2023-04-29 and it parses hostile input; kept behind the own trait (CHECKLIST.md).
-rml_rtmp = "0.8"
 # The maintained replacement (user decision 22.12., Advisor4 pick): sans-I/O, forbid(unsafe_code), exact pin, no tokio feature; only this crate names it, behind the relay trait.
 rtmp-runtime = { version = "=0.14.2", default-features = false }
 # Its limits are built from a profile preset (`for_profile`), which names this crate's `Profile`; same exact pin family, nothing else of it is used.
@@ -40,6 +38,8 @@ getrandom = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 
 [dev-dependencies]
+# WATCH: unreleased since 2023-04-29; only the test helpers use it (slice d replaces them with the engine).
+rml_rtmp = "0.8"
 fs-broadcast-relay = { path = ".", features = ["test-hooks"] }
 fs-broadcast-store = { path = "../fs-broadcast-store", version = "0.0.1", registry = "freesynergy" }
 rcgen = "0.14"

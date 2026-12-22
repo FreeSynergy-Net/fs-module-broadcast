@@ -1,22 +1,16 @@
-//! RTMP on the wire, over `rml_rtmp`'s chunk and handshake parts.
+//! RTMP on the wire, over `rtmp-runtime`'s sans-I/O sessions.
 //!
-//! Pattern: Adapter — `rml_rtmp` is sans-I/O; these files add the sockets, the timeouts and the
-//! limits, and keep every payload as it came. Our own small client replaces `rml_rtmp`'s client
-//! session because that session re-writes metadata and hides the stream id; see `DESIGN.md`.
+//! Pattern: Adapter - the engine does handshake, chunking and commands; these files add the sockets, the timeouts and the
+//! limits (our profile, never the crate's defaults), and keep every payload as it came.
 
-pub mod amf;
 mod client;
 mod dial;
-mod handshake;
-mod link;
-mod reader;
-mod reply;
+mod limits;
 mod tls;
 
-pub use client::{Client, PublishOutcome};
+pub use client::{Client, Opened};
 pub use dial::{DialFailure, Dialer};
-pub use handshake::handshake;
-pub use reader::MessageReader;
+pub(crate) use limits::{amf_of, chunk_of};
 pub use tls::Tls;
 
 use tokio::io::{AsyncRead, AsyncWrite};
