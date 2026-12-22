@@ -45,3 +45,15 @@ impl From<std::io::Error> for WireError {
         Self::Io
     }
 }
+
+/// Why the relay did not start.
+#[derive(Debug, thiserror::Error)]
+pub enum StartError {
+    /// The bind address is not loopback: ingest is plain RTMP, a stream key would cross the network in the clear. A TLS front on the same
+    /// machine forwards to loopback; a front on another machine is not supported yet.
+    #[error("the relay listens on loopback only")]
+    NotLoopback,
+    /// The listener could not be opened.
+    #[error("the relay could not listen")]
+    Listen(#[from] std::io::Error),
+}

@@ -26,7 +26,7 @@ mod task;
 mod wire;
 
 pub use config::{Limits, RelayConfig};
-pub use error::WireError;
+pub use error::{StartError, WireError};
 pub use profile::{ProfileError, RelayProfile};
 pub use record::FolderSink;
 pub use relay::RtmpRelay;

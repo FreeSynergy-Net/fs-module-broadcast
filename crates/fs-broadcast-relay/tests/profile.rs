@@ -76,3 +76,27 @@ fn zero_and_unknown_values_are_refused() {
         ProfileError::Unreadable
     );
 }
+
+#[test]
+fn the_queue_bounds_have_a_ceiling_a_profile_may_only_lower() {
+    let lower = TIGHT.replace("queue_bytes = 8388608", "queue_bytes = 1048576");
+    assert!(RelayProfile::from_toml(&lower).is_ok());
+    for (from, to, name) in [
+        (
+            "queue_bytes = 8388608",
+            "queue_bytes = 8388609",
+            "queue_bytes",
+        ),
+        (
+            "record_queue_bytes = 67108864",
+            "record_queue_bytes = 67108865",
+            "record_queue_bytes",
+        ),
+    ] {
+        assert_eq!(
+            RelayProfile::from_toml(&TIGHT.replace(from, to)).unwrap_err(),
+            ProfileError::WeakerThanFloor(name),
+            "{to}"
+        );
+    }
+}

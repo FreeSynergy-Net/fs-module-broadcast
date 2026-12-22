@@ -12,6 +12,11 @@ use crate::config::Limits;
 
 const STANDARD: &str = include_str!("../data/relay-profile.toml");
 
+/// The most bytes a profile may let the relay queue per target before frames are dropped (the shipped default; a profile may only lower it).
+pub(crate) const QUEUE_BYTES_CEILING: usize = 8 * 1024 * 1024;
+/// The most bytes a profile may let the relay queue for one recording (the shipped default; a profile may only lower it).
+pub(crate) const RECORD_QUEUE_BYTES_CEILING: usize = 64 * 1024 * 1024;
+
 /// Why a profile is not accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ProfileError {
@@ -116,6 +121,12 @@ impl RelayProfile {
         }
         if p.queue_bytes == 0 || p.record_queue_bytes == 0 {
             return Err(ProfileError::Nonsense("queue_bytes"));
+        }
+        if p.queue_bytes > QUEUE_BYTES_CEILING {
+            return Err(ProfileError::WeakerThanFloor("queue_bytes"));
+        }
+        if p.record_queue_bytes > RECORD_QUEUE_BYTES_CEILING {
+            return Err(ProfileError::WeakerThanFloor("record_queue_bytes"));
         }
         Ok(Self {
             limits: Limits {

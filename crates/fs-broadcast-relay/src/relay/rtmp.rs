@@ -13,6 +13,7 @@ use tokio::sync::Mutex;
 
 use super::Shared;
 use crate::config::RelayConfig;
+use crate::error::StartError;
 use crate::ingest;
 use crate::task::Task;
 
@@ -25,12 +26,15 @@ pub struct RtmpRelay {
 
 impl RtmpRelay {
     /// Bind and start accepting senders.
-    pub async fn start(gate: Arc<dyn Gate>, cfg: RelayConfig) -> std::io::Result<Arc<Self>> {
+    pub async fn start(gate: Arc<dyn Gate>, cfg: RelayConfig) -> Result<Arc<Self>, StartError> {
+        if !cfg.bind.ip().is_loopback() {
+            return Err(StartError::NotLoopback);
+        }
         let listener = match TcpListener::bind(cfg.bind).await {
             Ok(l) => l,
             Err(e) => {
                 gate.listen_failed().await;
-                return Err(e);
+                return Err(e.into());
             }
         };
         let local = listener.local_addr()?;

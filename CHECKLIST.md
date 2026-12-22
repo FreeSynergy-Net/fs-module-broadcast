@@ -4,7 +4,7 @@ Idea: module-broadcast = a Broadcast event (source + targets); the relay/server/
 
 These are the open items for this repo.
 
-- [ ] MB-4: MOVE the relay and core code of fs-broadcast into this module (code and tests move; fs-broadcast gets "replaced by"); the own relay is the only target for now - stage 1 is on branch unreviewed/mb4-core-move (four crates, moved from fs-broadcast v0.0.2 66b71768 + test fix edec2f29, main 9efcbf0d); open: review, landing, then fs-broadcast gets "replaced by"
+- [x] 22.12. MB-4: MOVE the relay and core code of fs-broadcast into this module (code and tests move; fs-broadcast gets "replaced by"); the own relay is the only target for now - stage 1 is on branch unreviewed/mb4-core-move (four crates, moved from fs-broadcast v0.0.2 66b71768 + test fix edec2f29, main 9efcbf0d); open: review, landing, then fs-broadcast gets "replaced by" (landed on main: 5363aa4 is an ancestor of origin/main; fs-broadcast still has to get "replaced by")
 - [x] licence files like the sibling repos (2026-12-14)
 
 
@@ -29,15 +29,15 @@ These are the open items for this repo.
 - [ ] Windows: the relay test `tests/windows.rs` and the Windows job must be green (first run on the CI).
 
 - [ ] Before the first tag (review of the relay): small chunk and message limits until publishing is accepted (today a 16 MiB reserve per connection before authentication, times 64 connections)
-- [ ] Before the first tag: refuse or warn on a bind address that is not loopback unless a TLS front is in place
-- [ ] Before the first tag: the door and the command log never record the arguments of `target.add` (it carries the target key as an argument): mark the argument secret and add a test row beside the key-privacy test
+- [x] 22.12. Before the first tag: refuse or warn on a bind address that is not loopback unless a TLS front is in place (done: `RtmpRelay::start` refuses any bind but loopback with `StartError::NotLoopback`; a TLS front on the same machine forwards to loopback and its name goes into `advertise`; a front on another machine, RTMPS ingest and the scheme and port the front advertises are a card at the relay; the plain hop from a front to the relay stays on the machine)
+- [ ] Before the first tag: the door and the command log never record the arguments of `target.add` (it carries the target key as an argument): mark the argument secret and add a test row beside the key-privacy test (card at fs-kernel-interfaces, carried by C6 after a design with C4: a `secret` flag on a command parameter plus a kit row; check first whether the typed-secret contract and the forms `secret` parameter already cover it; this line stays open until then)
 - [ ] Before V1: a budget for wrong publisher keys per source; recording size caps and file mode 0600; one deadline per target exchange; bounds on live streams and targets; the remaining code defaults of the relay as profile data
 - [ ] Before V1: full test and full review of the relay with mutants (security module)
 
 - [ ] Windows runner: install ffmpeg and ffprobe in the Windows check (a step in the generated windows caller, data of the blueprint) so that the three ffmpeg tests of the relay (through the relay to two more relays and a recording, AV1 as enhanced RTMP, a target added while live) run there; until then they are skipped with a visible note on Windows only
 
 - [ ] Before the first tag: the one-time publisher key may be read only by a person in person (the read carries the audience of people in person), never consumed or seen by an AI or a module seat acting for the owner; add a test row
-- [ ] The memory bounds `queue_bytes` and `record_queue_bytes` of the relay pacing have no ceiling yet: put them under the tighten-only floors of the relay profile
+- [x] 22.12. The memory bounds `queue_bytes` and `record_queue_bytes` of the relay pacing have no ceiling yet: put them under the tighten-only floors of the relay profile (done: tighten-only ceilings 8 MiB and 64 MiB in profile.rs, the builder clamps)
 - [ ] After CN-1: a platform channel or mailing list as a broadcast TARGET kind (one more kind behind the target trait, limits as a profile per `CONTRACT-connection.md`; plan `PLAN-cooperation-platforms.md` rev 9)
 
 Prepared with the help of an AI assistant (Claude).

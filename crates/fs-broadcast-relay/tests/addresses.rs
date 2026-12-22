@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use common::rig::Rig;
 use fs_broadcast_module::{Error, Note, StreamState, Streaming, Streams};
-use fs_broadcast_relay::{RelayConfig, RtmpRelay};
+use fs_broadcast_relay::{RelayConfig, RtmpRelay, StartError};
 use fs_broadcast_store::StreamService;
 
 fn own(e: &Error) -> bool {
@@ -14,17 +14,17 @@ fn own(e: &Error) -> bool {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_target_at_the_relays_own_address_is_refused_also_through_a_wildcard_bind() {
-    for wildcard in [false, true] {
-        let cfg = if wildcard {
-            RelayConfig::new().bind("0.0.0.0:0".parse().unwrap())
+async fn a_target_at_the_relays_own_address_is_refused_also_when_a_front_name_is_advertised() {
+    for advertised in [false, true] {
+        let cfg = if advertised {
+            RelayConfig::new().advertise("stream.example.org")
         } else {
             RelayConfig::new()
         };
         let rig = Rig::with(cfg).await;
         let made = rig.stream("s").await;
         let port = rig.addr.port();
-        let mut hosts = vec![
+        let hosts = vec![
             "127.0.0.1",
             "localhost",
             "127.1.2.3",
@@ -32,9 +32,6 @@ async fn a_target_at_the_relays_own_address_is_refused_also_through_a_wildcard_b
             "0.0.0.0",
             "[::]",
         ];
-        if wildcard {
-            hosts.push("[::1]");
-        }
         for host in hosts {
             let url = format!("rtmp://{host}:{port}/live/{}", made.id);
             let e = rig
@@ -42,7 +39,7 @@ async fn a_target_at_the_relays_own_address_is_refused_also_through_a_wildcard_b
                 .add_target(made.id, "loop", &url, &made.key)
                 .await
                 .unwrap_err();
-            assert!(own(&e), "{host} wildcard={wildcard}");
+            assert!(own(&e), "{host} advertised={advertised}");
         }
         let fine = rig
             .service
@@ -65,15 +62,11 @@ async fn a_target_at_the_relays_own_address_is_refused_also_through_a_wildcard_b
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_wildcard_bind_never_advertises_a_wildcard_address() {
-    let wild = RelayConfig::new().bind("0.0.0.0:0".parse().unwrap());
-    let rig = Rig::with(wild.clone()).await;
+async fn the_ingest_address_is_loopback_or_the_advertised_front_name() {
+    let rig = Rig::with(RelayConfig::new()).await;
     let url = rig.stream("s").await.url;
-    assert!(
-        !url.contains("0.0.0.0") && url.starts_with("rtmp://localhost:"),
-        "{url}"
-    );
-    let rig = Rig::with(wild.advertise("stream.example.org")).await;
+    assert!(url.starts_with("rtmp://127.0.0.1:"), "{url}");
+    let rig = Rig::with(RelayConfig::new().advertise("stream.example.org")).await;
     let url = rig.stream("s").await.url;
     assert!(
         url.starts_with("rtmp://stream.example.org:") && url.contains("/live/"),
@@ -118,4 +111,25 @@ async fn recording_is_unsupported_without_a_sink_and_supported_with_one() {
     let with = Rig::recording(&dir.0).await;
     assert!(with.service.capabilities().is_supported("recording.start"));
     let _ = Arc::strong_count(&with.service);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_bind_beyond_loopback_is_refused() {
+    let rig = Rig::with(RelayConfig::new()).await;
+    let gate = rig.service.clone();
+    for addr in ["0.0.0.0:0", "[::]:0", "192.0.2.1:0"] {
+        let refused =
+            RtmpRelay::start(gate.clone(), RelayConfig::new().bind(addr.parse().unwrap())).await;
+        assert!(
+            matches!(refused.err(), Some(StartError::NotLoopback)),
+            "{addr}"
+        );
+    }
+    let loopback = RtmpRelay::start(
+        gate.clone(),
+        RelayConfig::new().bind("127.0.0.1:0".parse().unwrap()),
+    )
+    .await;
+    assert!(loopback.is_ok());
+    loopback.unwrap().shutdown().await;
 }

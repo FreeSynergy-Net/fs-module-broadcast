@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use fs_broadcast_module::RecordingSink;
 
-use crate::profile::RelayProfile;
+use crate::profile::{QUEUE_BYTES_CEILING, RelayProfile};
 
 /// Limits against slow, silent or hostile peers.
 #[derive(Clone, Copy, Debug)]
@@ -84,15 +84,16 @@ impl RelayConfig {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Where to listen. The default is `127.0.0.1` on a port the OS picks; ingest is plain RTMP, so a
-    /// host that listens beyond the machine needs its own TLS in front.
+    /// Where to listen. The default is `127.0.0.1` on a port the OS picks. Ingest is plain RTMP, so only a loopback address is
+    /// accepted (`RtmpRelay::start` refuses any other with [`StartError::NotLoopback`]): a TLS front on the same machine forwards to
+    /// loopback and its public name goes into [`advertise`](Self::advertise).
     #[must_use]
     pub fn bind(mut self, addr: SocketAddr) -> Self {
         self.bind = addr;
         self
     }
-    /// The host name or address senders are told to use in the ingest address. Needed when the bind
-    /// address is a wildcard; without it a wildcard bind advertises `localhost`.
+    /// The host name or address senders are told to use in the ingest address: the public name of the TLS front, when one forwards to
+    /// the relay; without it the loopback address is told.
     #[must_use]
     pub fn advertise(mut self, host: impl Into<String>) -> Self {
         self.advertise = Some(host.into());
@@ -111,10 +112,10 @@ impl RelayConfig {
         self.retry_max = max.max(min);
         self
     }
-    /// Bytes queued per target before frames are dropped up to the next keyframe.
+    /// Bytes queued per target before frames are dropped up to the next keyframe; never above the floor of the profile.
     #[must_use]
     pub fn queue_bytes(mut self, bytes: usize) -> Self {
-        self.queue_bytes = bytes.max(1);
+        self.queue_bytes = bytes.clamp(1, QUEUE_BYTES_CEILING);
         self
     }
     /// Where recordings go.
