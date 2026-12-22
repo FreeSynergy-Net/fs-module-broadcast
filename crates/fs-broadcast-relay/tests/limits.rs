@@ -82,6 +82,36 @@ async fn an_oversized_message_is_refused_and_not_forwarded() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn opening_more_chunk_streams_than_the_limit_ends_that_connection_and_not_the_relay() {
+    let limits = Limits {
+        max_csids: 4,
+        ..Limits::default()
+    };
+    let rig = Rig::with(RelayConfig::new().limits(limits)).await;
+    let made = rig.stream("s").await;
+    let mut raw = live(&rig, &made).await;
+    // Each chunk opens a NEW chunk stream (csid 3, 4, 5, ...) with a video message of 100 bytes and delivers only one of them:
+    // a header of format 0 (11 bytes), then one payload byte. The eleventh open stream is far above the limit of four.
+    let mut flood = Vec::new();
+    for csid in 3u8..40 {
+        flood.push(csid);
+        flood.extend_from_slice(&[0, 0, 0, 0, 0, 100, 9, 1, 0, 0, 0]);
+        flood.push(0x17);
+    }
+    raw.io.write_all(&flood).await.unwrap();
+    assert!(
+        closed_within(&mut raw.io, LONG).await,
+        "chunk stream flooding ends the connection"
+    );
+    until("interrupted", LONG, || async {
+        (state(&rig, &made).await != StreamState::Live).then_some(())
+    })
+    .await;
+    let again = live(&rig, &made).await;
+    drop(again);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_client_that_stalls_in_the_handshake_times_out() {
     let limits = Limits {
         handshake_timeout: Duration::from_millis(300),

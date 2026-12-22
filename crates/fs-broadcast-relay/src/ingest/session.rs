@@ -1,29 +1,29 @@
 //! One sender's connection.
 //!
-//! Pattern: State machine over `rml_rtmp`'s `ServerSession`, which only ever sees commands and control
-//! messages (re-chunked by us). Media never goes through it, because it re-writes metadata and cannot
-//! be trusted with AMF it did not need to read. Every message is handled in order, and only media on
-//! the published stream id, after `publish`, is forwarded. A wrong key and an unknown stream get the
-//! same refusal. Limits, deadlines and panics end this connection only.
+//! Pattern: Adapter over `rtmp-runtime`'s `ServerSession` (handshake, chunking, commands and media in one
+//! sans-I/O engine whose limits are OUR profile, never the crate's defaults). This file adds the socket,
+//! the read buffer, the deadlines and the idle timeout; `conn.rs` holds the gate-before-forward rule.
+//! Limits, deadlines and panics end this connection only.
 
 use std::time::Instant;
 
-use rml_rtmp::chunk_io::ChunkSerializer;
-use rml_rtmp::handshake::PeerType;
-use rml_rtmp::sessions::{ServerSession, ServerSessionConfig, ServerSessionResult};
+use broadcast_core::Profile;
+use rtmp_runtime::amf0::Amf0Limits;
+use rtmp_runtime::chunk::ChunkLimits;
+use rtmp_runtime::server::{RtmpServerConfig, ServerLimits, ServerSession};
 use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 use tokio::sync::OwnedSemaphorePermit;
 
 use std::sync::Arc;
 
-use super::acks::Acks;
 use super::conn::Conn;
+use super::flv::FlvTags;
 use super::publishing::Publishing;
+use crate::config::Limits;
 use crate::error::WireError;
 use crate::relay::Shared;
 use crate::task::CancelToken;
-use crate::wire::{MessageReader, handshake};
 
 /// Serve one connection until it ends; tell the live stream if the sender was its current one.
 pub async fn serve(shared: Arc<Shared>, mut io: TcpStream, permit: OwnedSemaphorePermit) {
@@ -43,6 +43,26 @@ pub async fn serve(shared: Arc<Shared>, mut io: TcpStream, permit: OwnedSemaphor
     }
 }
 
+/// The engine's configuration: every bound comes from the profile (data with floors), none from the crate.
+fn config_of(lim: &Limits) -> RtmpServerConfig {
+    let chunk = ChunkLimits::for_profile(Profile::Server)
+        .with_max_chunk_size(lim.max_chunk)
+        .with_max_message_len(u32::try_from(lim.max_message).unwrap_or(u32::MAX))
+        .with_max_csids(lim.max_csids)
+        .with_max_in_progress_bytes(lim.max_in_progress_bytes);
+    let amf = Amf0Limits::for_profile(Profile::Server)
+        .with_max_depth(lim.max_amf_depth)
+        .with_max_values(lim.max_amf_values);
+    let limits = ServerLimits::for_profile(Profile::Server)
+        .with_chunk(chunk)
+        .with_amf0(amf)
+        .with_max_command_len(lim.max_amf);
+    RtmpServerConfig::for_profile(Profile::Server).with_limits(limits)
+}
+
+/// The bytes read at once (and so the most one connection can hold while our gate decides).
+const READ_BUFFER: usize = 32 * 1024;
+
 async fn run(
     shared: &Arc<Shared>,
     io: &mut TcpStream,
@@ -52,73 +72,54 @@ async fn run(
 ) -> Result<(), WireError> {
     let lim = shared.cfg.limits;
     let deadline = Instant::now() + lim.publish_deadline;
-    let mut early = handshake(
-        io,
-        PeerType::Server,
-        lim.handshake_timeout.min(lim.publish_deadline),
-    )
-    .await?;
-    let (session, first) =
-        ServerSession::new(ServerSessionConfig::new()).map_err(|_| WireError::Protocol)?;
     let mut c = Conn {
         shared,
         io,
         cancel,
-        session,
-        ser: ChunkSerializer::new(),
+        session: ServerSession::new(config_of(&lim)),
+        flv: FlvTags::new(lim.max_message),
         publishing: publishing.take(),
         permit: Some(permit),
         deadline,
-        acks: Acks::default(),
+        progressed: false,
     };
-    let result = serve_messages(&mut c, &mut early, deadline, first).await;
+    let result = serve_bytes(&mut c, deadline).await;
     *publishing = c.publishing.take();
     result
 }
 
-async fn serve_messages(
-    c: &mut Conn<'_>,
-    early: &mut Vec<u8>,
-    deadline: Instant,
-    first: Vec<ServerSessionResult>,
-) -> Result<(), WireError> {
+async fn serve_bytes(c: &mut Conn<'_>, deadline: Instant) -> Result<(), WireError> {
     let lim = c.shared.cfg.limits;
-    c.respond(first).await?;
-    let mut reader = MessageReader::new(lim);
-    let (mut buf, mut last_message) = (vec![0u8; 32 * 1024], Instant::now());
+    let (mut buf, mut last_message) = (vec![0u8; READ_BUFFER], Instant::now());
     loop {
-        let data = if early.is_empty() {
-            let now = Instant::now();
-            let idle = lim
-                .idle_timeout
-                .saturating_sub(now.duration_since(last_message));
-            let wait = if c.publishing.is_some() {
-                idle
-            } else {
-                idle.min(deadline.saturating_duration_since(now))
-            };
-            if wait.is_zero() {
-                return Err(WireError::Timeout);
-            }
-            let n = match tokio::time::timeout(wait, c.io.read(&mut buf)).await {
-                Ok(Ok(0)) => return Err(WireError::Closed),
-                Ok(Ok(n)) => n,
-                Ok(Err(_)) => return Err(WireError::Io),
-                Err(_) => return Err(WireError::Timeout),
-            };
-            buf[..n].to_vec()
+        let now = Instant::now();
+        let idle = lim
+            .idle_timeout
+            .saturating_sub(now.duration_since(last_message));
+        let wait = if c.publishing.is_some() {
+            idle
         } else {
-            std::mem::take(early)
+            // Until it has published, the handshake and the commands all fit in the publish deadline.
+            idle.min(deadline.saturating_duration_since(now))
+        };
+        if wait.is_zero() {
+            return Err(WireError::Timeout);
+        }
+        let n = match tokio::time::timeout(wait, c.io.read(&mut buf)).await {
+            Ok(Ok(0)) => return Err(WireError::Closed),
+            Ok(Ok(n)) => n,
+            Ok(Err(_)) => return Err(WireError::Io),
+            Err(_) => return Err(WireError::Timeout),
         };
         if let Some(p) = &c.publishing {
-            p.live.hub.count_in(data.len());
+            p.live.hub.count_in(n);
         }
-        c.acknowledge(data.len()).await?;
-        for m in reader.feed(&data)? {
+        if !c.input(&buf[..n]).await? {
+            return Ok(());
+        }
+        // Only a completed message or answer is life: a peer that trickles bytes is cut off at the idle timeout.
+        if c.progressed {
             last_message = Instant::now();
-            if !c.message(m).await? {
-                return Ok(());
-            }
         }
     }
 }

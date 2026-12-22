@@ -1,26 +1,26 @@
-//! The state of one sender connection and what it does with each message.
+//! The state of one sender connection and what it does with each event of the RTMP engine.
 //!
-//! Pattern: State machine over `rml_rtmp`'s `ServerSession`, which only ever sees commands and
-//! control messages (re-chunked by us). Media goes straight to the hub, and only media on the
-//! published stream id, after `publish`, is forwarded. A wrong key and an unknown stream get the
-//! same refusal.
+//! Pattern: State machine over `rtmp-runtime`'s `ServerSession` (sans-I/O: bytes in, answers and events out).
+//! The gate-before-forward rule (M6): the engine accepts `publish` itself (the stream key is NEVER handed to
+//! it), so the answers of the call that contains `Publish` are HELD until OUR gate has said yes; nothing of a
+//! connection is forwarded before, and on a refusal nothing is written and the connection is cut. While the
+//! gate decides, the connection reads nothing more, so at most one read buffer is held, and the wait is
+//! bounded by the publish deadline of the profile. Media after `publish`, on the published stream only, goes
+//! to the hub as a `Frame`.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use fs_broadcast_module::ObjectId;
-use rml_rtmp::chunk_io::ChunkSerializer;
-use rml_rtmp::messages::MessagePayload;
-use rml_rtmp::sessions::{ServerSession, ServerSessionEvent, ServerSessionResult};
+use rtmp_runtime::server::{ServerEvent, ServerSession};
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 use tokio::sync::OwnedSemaphorePermit;
 
-use super::acks::Acks;
+use super::flv::FlvTags;
 use super::path::parse;
 use super::publishing::Publishing;
 use crate::error::WireError;
-use crate::frame::{Frame, Kind};
 use crate::live::Attach;
 use crate::relay::Shared;
 use crate::task::CancelToken;
@@ -30,14 +30,14 @@ pub struct Conn<'a> {
     pub io: &'a mut TcpStream,
     pub cancel: CancelToken,
     pub session: ServerSession,
-    pub ser: ChunkSerializer,
+    pub flv: FlvTags,
     pub publishing: Option<Publishing>,
     /// The connection's place among the limited ones, held until it has published.
     pub permit: Option<OwnedSemaphorePermit>,
-    /// When an answer must have been written, if it has not published yet.
+    /// When the publish must have been accepted.
     pub deadline: Instant,
-    /// Bytes read from the socket, the window the sender announced, and what was acknowledged.
-    pub acks: Acks,
+    /// The last input completed something (an answer or an event): bytes that only trickle in do not count as life.
+    pub progressed: bool,
 }
 
 pub async fn write(io: &mut TcpStream, bytes: &[u8], stall: Duration) -> Result<(), WireError> {
@@ -48,112 +48,72 @@ pub async fn write(io: &mut TcpStream, bytes: &[u8], stall: Duration) -> Result<
 }
 
 impl Conn<'_> {
-    pub async fn respond(
-        &mut self,
-        results: Vec<ServerSessionResult>,
-    ) -> Result<Vec<ServerSessionEvent>, WireError> {
-        let mut events = Vec::new();
-        for r in results {
-            match r {
-                ServerSessionResult::OutboundResponse(p) => {
-                    let stall = self.write_limit();
-                    write(self.io, &p.bytes, stall).await?;
-                }
-                ServerSessionResult::RaisedEvent(e) => events.push(e),
-                ServerSessionResult::UnhandleableMessageReceived(_) => {}
-            }
+    /// How long a write may take: until the sender has published, the deadline applies to it too.
+    fn write_limit(&self) -> Duration {
+        let stall = self.shared.cfg.limits.write_stall;
+        if self.publishing.is_some() {
+            stall
+        } else {
+            stall.min(self.deadline.saturating_duration_since(Instant::now()))
         }
-        Ok(events)
     }
 
-    /// One message, in order. `Ok(false)` ends the connection cleanly.
-    pub async fn message(&mut self, m: MessagePayload) -> Result<bool, WireError> {
-        match m.type_id {
-            2..=6 | 17 | 20 => {
-                if m.type_id == 5 && m.data.len() >= 4 {
-                    let w = [m.data[0], m.data[1], m.data[2], m.data[3]];
-                    self.acks.window = u64::from(u32::from_be_bytes(w));
-                }
-                // A command rml_amf0 cannot read (a Date, say) is skipped, not a reason to disconnect.
-                let readable = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    m.to_rtmp_message().is_ok()
-                }));
-                if !readable.unwrap_or(false) {
-                    return Ok(true);
-                }
-                let stream = m.message_stream_id;
-                let chunks = self
-                    .ser
-                    .serialize(&m, true, false)
-                    .map_err(|_| WireError::Protocol)?
-                    .bytes;
-                let session = &mut self.session;
-                let results = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    session.handle_input(&chunks)
-                }))
+    async fn send(&mut self, bytes: &[u8]) -> Result<(), WireError> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        let stall = self.write_limit();
+        write(self.io, bytes, stall).await
+    }
+
+    /// The bytes just read, in order. `Ok(false)` ends the connection cleanly.
+    pub async fn input(&mut self, data: &[u8]) -> Result<bool, WireError> {
+        let session = &mut self.session;
+        // The engine never panics on garbage; a panic is still only this connection's end.
+        let (out, events) =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| session.handle_data(data)))
                 .map_err(|_| WireError::Protocol)?
                 .map_err(|_| WireError::Protocol)?;
-                for event in self.respond(results).await? {
-                    if !self.event(event, stream).await? {
+        self.progressed = !out.is_empty() || !events.is_empty();
+        let mut held = Some(out);
+        for event in events {
+            match event {
+                ServerEvent::Publish {
+                    app, stream_key, ..
+                } => {
+                    if self.publishing.is_some() {
+                        return Err(WireError::Protocol);
+                    }
+                    // Our gate decides; its answer is bounded by the publish deadline. No answer is written before.
+                    let wait = self.deadline.saturating_duration_since(Instant::now());
+                    let attached = match parse(&app, &stream_key) {
+                        Some((id, key)) => tokio::time::timeout(wait, self.attach(id, &key))
+                            .await
+                            .map_err(|_| WireError::Timeout)?,
+                        None => None,
+                    };
+                    // A refusal is a cut: nothing is written, nothing is forwarded.
+                    let Some(p) = attached else {
                         return Ok(false);
+                    };
+                    self.publishing = Some(p);
+                    self.permit = None;
+                    if let Some(out) = held.take() {
+                        self.send(&out).await?;
                     }
                 }
-                Ok(true)
-            }
-            8 | 9 | 18 => {
-                if let (Some(p), Some(kind)) = (&self.publishing, Kind::from_type_id(m.type_id))
-                    && p.stream_id == m.message_stream_id
-                {
-                    p.live
-                        .hub
-                        .publish(p.serial, Frame::new(kind, m.timestamp.value, m.data));
+                ServerEvent::Media { flv } => {
+                    if let Some(p) = &self.publishing {
+                        let frame = self.flv.frame(&flv)?;
+                        p.live.hub.publish(p.serial, frame);
+                    }
                 }
-                Ok(true)
+                ServerEvent::Eof => return Ok(false),
+                _ => {}
             }
-            // SetChunkSize is the reader's business; other types are not for us.
-            _ => Ok(true),
         }
-    }
-
-    async fn event(&mut self, event: ServerSessionEvent, stream: u32) -> Result<bool, WireError> {
-        match event {
-            ServerSessionEvent::ConnectionRequested { request_id, .. } => {
-                let out = self
-                    .session
-                    .accept_request(request_id)
-                    .map_err(|_| WireError::Protocol)?;
-                self.respond(out).await?;
-            }
-            ServerSessionEvent::PublishStreamRequested {
-                request_id,
-                app_name,
-                stream_key,
-                ..
-            } => {
-                let attached = match (parse(&app_name, &stream_key), self.publishing.is_some()) {
-                    (Some((id, key)), false) => self.attach(id, &key).await,
-                    _ => None,
-                };
-                let Some(p) = attached else {
-                    let out = self
-                        .session
-                        .reject_request(request_id, "NetStream.Publish.BadName", "Publish refused.")
-                        .map_err(|_| WireError::Protocol)?;
-                    self.respond(out).await?;
-                    return Ok(false);
-                };
-                let mut p = p;
-                p.stream_id = stream;
-                self.publishing = Some(p);
-                self.permit = None;
-                let out = self
-                    .session
-                    .accept_request(request_id)
-                    .map_err(|_| WireError::Protocol)?;
-                self.respond(out).await?;
-            }
-            ServerSessionEvent::PublishStreamFinished { .. } => return Ok(false),
-            _ => {}
+        if let Some(out) = held.take() {
+            self.send(&out).await?;
         }
         Ok(true)
     }
@@ -167,7 +127,6 @@ impl Conn<'_> {
                     return Some(Publishing {
                         live,
                         serial: t.serial,
-                        stream_id: 0,
                         armed: true,
                     });
                 }

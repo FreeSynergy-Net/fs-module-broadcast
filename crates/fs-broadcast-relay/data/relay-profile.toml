@@ -25,6 +25,13 @@ max_connections = 64
 publish_deadline_secs = 10
 # Time a closing recording may take before it is cut off, in seconds.
 recorder_finish_secs = 10
+# Most chunk streams one sender may have open at once.
+max_csids = 64
+# Most bytes of unfinished messages held across all chunk streams of one sender.
+max_in_progress_bytes = 33554432
+# Deepest nesting and most values of one AMF command.
+max_amf_depth = 16
+max_amf_values = 1024
 
 [pacing]
 # Pauses between tries to reach a lost target grow from min to max, in seconds.

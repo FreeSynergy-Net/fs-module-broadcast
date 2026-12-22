@@ -22,6 +22,10 @@ test-hooks = []
 fs-broadcast-module = { path = "../fs-broadcast-module", version = "0.0.1", registry = "freesynergy" }
 # WATCH: unreleased since 2023-04-29 and it parses hostile input; kept behind the own trait (CHECKLIST.md).
 rml_rtmp = "0.8"
+# The maintained replacement (user decision 22.12., Advisor4 pick): sans-I/O, forbid(unsafe_code), exact pin, no tokio feature; only this crate names it, behind the relay trait.
+rtmp-runtime = { version = "=0.14.2", default-features = false }
+# Its limits are built from a profile preset (`for_profile`), which names this crate's `Profile`; same exact pin family, nothing else of it is used.
+broadcast-core = { version = "=0.1.2", default-features = false }
 tokio = { version = "1", features = ["full"] }
 tokio-rustls = "0.26"
 webpki-roots = "1"

@@ -87,6 +87,11 @@ async fn an_amf_date_does_not_disconnect_a_sender() {
     let mut meta = vec![0x02, 0x00, 0x0a];
     meta.extend_from_slice(b"onMetaData");
     meta.extend_from_slice(&[0x0b, 0x40, 0x8f, 0x40, 0, 0, 0, 0, 0, 0, 0]);
+    // The engine turns the data message into the FLV script form; the relay forwards the RTMP wire form with the standard wrapper (a sender that did not
+    // send the wrapper gets it too: targets expect it). The Date inside is carried untouched.
+    let mut wrapped = vec![0x02, 0x00, 0x0d];
+    wrapped.extend_from_slice(b"@setDataFrame");
+    wrapped.extend_from_slice(&meta);
     raw.headers().await;
     raw.send(18, 0, &meta).await;
     raw.send(
@@ -107,7 +112,7 @@ async fn an_amf_date_does_not_disconnect_a_sender() {
     assert!(
         sink.messages()
             .iter()
-            .any(|g| g.type_id == 18 && g.data.as_ref() == meta.as_slice()),
-        "the metadata went through untouched"
+            .any(|g| g.type_id == 18 && g.data.as_ref() == wrapped.as_slice()),
+        "the metadata went through with its standard `@setDataFrame` wrapper and nothing else changed"
     );
 }

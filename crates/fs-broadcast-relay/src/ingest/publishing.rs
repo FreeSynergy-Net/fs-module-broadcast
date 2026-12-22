@@ -11,7 +11,6 @@ use crate::live::LiveStream;
 pub struct Publishing {
     pub live: Arc<LiveStream>,
     pub serial: u64,
-    pub stream_id: u32,
     pub armed: bool,
 }
 

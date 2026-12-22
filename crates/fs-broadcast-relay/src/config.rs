@@ -37,6 +37,14 @@ pub struct Limits {
     pub publish_deadline: Duration,
     /// Time a closing recording may take before it is cut off.
     pub recorder_finish: Duration,
+    /// Most chunk streams a sender may have open at once (a flood of chunk stream ids stops here).
+    pub max_csids: usize,
+    /// Most bytes of unfinished messages held across all chunk streams of one sender.
+    pub max_in_progress_bytes: usize,
+    /// Deepest nesting of an AMF command a sender may send.
+    pub max_amf_depth: usize,
+    /// Most values in one AMF command.
+    pub max_amf_values: usize,
 }
 
 impl Default for Limits {

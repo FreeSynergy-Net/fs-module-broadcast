@@ -348,6 +348,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "broadcast-common"
+version = "15.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8334b9beabcc060f731cadade5fef3bf48e7543bcc29ea9657ee817fbb357705"
+dependencies = [
+ "broadcast-core",
+ "hex",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "broadcast-core"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93598d05db5bcc2eb6d436d1655d86a3b908c2c04273d4d1b29739812587440e"
+
+[[package]]
+name = "broadcast-net"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d45aec919acc7a9a4d558d86b139393ba57580fdb128631b2fdd1c96b34c68fb"
+dependencies = [
+ "broadcast-core",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -781,6 +808,7 @@ name = "fs-broadcast-relay"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "broadcast-core",
  "bytes",
  "chrono",
  "fs-broadcast-module",
@@ -790,6 +818,7 @@ dependencies = [
  "getrandom 0.3.4",
  "rcgen",
  "rml_rtmp",
+ "rtmp-runtime",
  "serde",
  "thiserror 2.0.21",
  "tokio",
@@ -2299,6 +2328,19 @@ checksum = "18bd8a37d17a58532776dcdf6041ce64929adca78e8489d5cacbafe99229d3e1"
 dependencies = [
  "bytemuck",
  "byteorder",
+]
+
+[[package]]
+name = "rtmp-runtime"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d646084c3cdef233630d28f157d21914df3da65d85915f96fd05843c7bb336d8"
+dependencies = [
+ "broadcast-common",
+ "broadcast-core",
+ "broadcast-net",
+ "subtle",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -45,6 +45,10 @@ struct RawLimits {
     max_connections: usize,
     publish_deadline_secs: u64,
     recorder_finish_secs: u64,
+    max_csids: usize,
+    max_in_progress_bytes: usize,
+    max_amf_depth: usize,
+    max_amf_values: usize,
 }
 
 #[derive(Deserialize)]
@@ -94,7 +98,7 @@ impl RelayProfile {
         let l = &raw.limits;
         let secs = Duration::from_secs;
         // (name, the value, the floor): a limit above its floor is weaker. The floors are the limits of the legacy relay.
-        let checks: [(&'static str, u64, u64); 11] = [
+        let checks: [(&'static str, u64, u64); 15] = [
             ("max_chunk", u64::from(l.max_chunk), 16 * 1024 * 1024),
             ("max_message", l.max_message as u64, 16 * 1024 * 1024),
             ("handshake_timeout_secs", l.handshake_timeout_secs, 10),
@@ -106,6 +110,14 @@ impl RelayProfile {
             ("max_connections", l.max_connections as u64, 64),
             ("publish_deadline_secs", l.publish_deadline_secs, 10),
             ("recorder_finish_secs", l.recorder_finish_secs, 10),
+            ("max_csids", l.max_csids as u64, 64),
+            (
+                "max_in_progress_bytes",
+                l.max_in_progress_bytes as u64,
+                32 * 1024 * 1024,
+            ),
+            ("max_amf_depth", l.max_amf_depth as u64, 16),
+            ("max_amf_values", l.max_amf_values as u64, 1024),
         ];
         for (name, value, floor) in checks {
             if value == 0 {
@@ -141,6 +153,10 @@ impl RelayProfile {
                 max_connections: l.max_connections,
                 publish_deadline: secs(l.publish_deadline_secs),
                 recorder_finish: secs(l.recorder_finish_secs),
+                max_csids: l.max_csids,
+                max_in_progress_bytes: l.max_in_progress_bytes,
+                max_amf_depth: l.max_amf_depth,
+                max_amf_values: l.max_amf_values,
             },
             pacing: Pacing {
                 retry_min: secs(p.retry_min_secs),

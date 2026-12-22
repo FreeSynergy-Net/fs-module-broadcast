@@ -113,7 +113,10 @@ async fn there_is_a_limit_on_connections_and_a_slot_comes_free_again() {
     drop(held.pop());
     until("a slot is free", LONG, || async {
         let mut c = TcpStream::connect(rig.addr).await.ok()?;
-        c.write_all(&[3]).await.ok()?;
+        // C0 and C1 (version 3 and 1536 bytes): the engine answers once it has both, as every RTMP server does.
+        let mut c0c1 = vec![0u8; 1537];
+        c0c1[0] = 3;
+        c.write_all(&c0c1).await.ok()?;
         let mut b = [0u8; 1];
         matches!(tokio::time::timeout(Duration::from_millis(300), c.read(&mut b)).await, Ok(Ok(n)) if n > 0).then_some(())
     })
