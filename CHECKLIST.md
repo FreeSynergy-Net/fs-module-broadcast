@@ -11,7 +11,7 @@ These are the open items for this repo.
 ## MB-4 stage 1: open items
 
 - [ ] Retire `streaming.capnp` (draft 0.1, no consumer; the module serves its own commands, the kinds become type descriptions): a card in the contract repo fs-kernel-interfaces; no file of it lives here.
-- [ ] WATCH `rml_rtmp` 0.8 (unreleased since 2023-04-29): it stays behind the own trait of the relay; because it parses hostile input in a security crate, check a maintained alternative BEFORE V1 and keep the hostile and race tests as the guard.
+- [ ] DECIDED (user, 22.12.2026): replace `rml_rtmp` 0.8 (no release since 2023-04-29, no maintained fork) by a maintained crate, wrapped behind the relay's own trait (CLAUDE.md 8: find first, wrap, help upstream; write ourselves only if nothing exists). It parses hostile input in a security crate, so the hostile and race tests of the relay stay the guard and the swap needs both advisor rows. Candidates (crates.io/GitHub/OSV read 22.12.2026 by a research pass; NOT verified for any of them: unsafe use, fuzzing, Windows, server-role in code): RTMP: `rtmp-rs` 0.6.0 (MIT, Tokio, RTMP+RTMPS, server and client, created 2026-01, young); `rtmp` / `xiu` (harlanc, MIT, 0.7.2 / 0.17.1, 2026-12, a whole media server); `kodecs-rtmp` 0.4.2 and `rtmp-runtime` 0.14.2 (sans-I/O state machines, MIT / MIT OR Apache-2.0, 2026-12, the closest shape to today's use of `ServerSession`); `scuffle-rtmp` 0.2.3 (2025-05, RTMP server). WHIP (later, a second ingest): `str0m` 0.26 (sans-I/O WebRTC, MIT OR Apache-2.0, 2026-11) and `webrtc` 0.21 (webrtc-rs, 2026-12). SRT (later): `srt-tokio` 0.5.1 (Apache-2.0, 2026-12); `srt-rs` binds the C libsrt (MPL-2.0, last 2020, no). Next step: Advisor4 picks by the checks above plus reading the code of the sans-I/O candidates; a spike swaps only `wire/handshake.rs` and `ingest/conn.rs`.
 - [ ] The vault door replaces the backing of `KeyStore` (today `UnloggedKeyStore`, one key book in a private store without an activity log); no vault tag before M1-M6.
 - [ ] Only the module's own relay is a target; no real target (stream service) before the vault review (cut M3).
 - [ ] Stage 2 after fs-kernel-types 0.1.13: the kind `BroadcastEvent` (a broadcast is an event with a source and targets), the licence check `may(Distribute)`, the media kinds.
@@ -52,7 +52,6 @@ Prepared with the help of an AI assistant (Claude).
 - [ ] 21.12. Decide whether names and addresses move from the private unlogged store into logged AS2 objects (secrets stay out of the log) (decision needed)
 - [ ] 21.12. Drop the capnp dependencies of the legacy server, client and binary with the move · The legacy binaries fs-broadcast-server, -client, -simple and -bin are not moved (programs hold no code).
 - [ ] 21.12. More service commands: stream.check, recording on and off, target edit, key, enable and remove · Key rotation is done; the store already offers the rest.
-- [ ] 21.12. Move the rtmp watch card into the module checklist
 - [ ] 21.12. Only the module's own relay is a target for now; no real stream service before the vault review (cut M3) (decision needed)
 - [ ] 21.12. Platform channel or mailing list as a broadcast target · One more kind behind the target trait, limits as a profile, after the common connection base exists
 - [ ] 21.12. Question: four-crate split right, relay moved whole, service re-cut to module handlers (decision needed)
@@ -67,7 +66,6 @@ Prepared with the help of an AI assistant (Claude).
 - [ ] 21.12. Stream keys must not sit in the versioned store · Target keys and the publisher-key hash go behind one key store port with a private unlogged backing; never in object history, logs or exports; a test row checks no key text appears
 - [ ] 21.12. Streams and Gate implementation lives in the store crate; cut gate and runtime state into their own objects with stage 2
 - [ ] 21.12. The vault door replaces the backing of KeyStore (today an unlogged key book) · No vault tag before M1 to M6.
-- [ ] 21.12. Watch the rml_rtmp 0.8 crate (no release since 2023-04-29) · It stays behind the relay's own trait; it parses hostile input, so check a maintained alternative before V1 and keep the hostile and race tests.
 - [ ] 21.12. Who may stream behind a gate port · The publisher-key check of the streaming ingest stays behind the module's gate port; the relay only asks it
 - [ ] 21.12. Windows runner: install ffmpeg and ffprobe in the Windows check, so the three ffmpeg relay tests run there · Today they are skipped on Windows with a visible note; the step belongs in the generated Windows caller.
 - [ ] 21.12. Windows: the relay test tests/windows.rs and the Windows job must be green on the first CI run
