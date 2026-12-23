@@ -22,13 +22,19 @@ use crate::frame::{Frame, Kind};
 /// How [`Client::open`] ended, when the connection itself held.
 pub enum Opened {
     /// The far end accepted `publish`: media may flow.
-    Ready(Client),
+    Ready(Box<Client>),
     /// `connect` was accepted and no key was given, so nothing more was asked (the connection is dropped).
     ConnectOnly,
     /// An explicit no to `connect`.
     ConnectRefused,
     /// An explicit no to `createStream` or `publish`.
     PublishRefused,
+}
+
+/// How [`Client::open`] failed, and whether the far end had accepted `connect` before (a key is only sent after that).
+pub struct OpenFailure {
+    pub error: WireError,
+    pub connected: bool,
 }
 
 /// One RTMP connection as the publishing side.
@@ -44,6 +50,14 @@ pub struct Client {
 /// The bytes read at once.
 const READ_BUFFER: usize = 16 * 1024;
 
+/// A `NetConnection.Connect.*` status that is no refusal (a refusal ends in `Rejected`, `Failed`, `InvalidApp`, `AppShutdown` or `Closed`).
+fn is_news(code: &str) -> bool {
+    code.starts_with("NetConnection.Connect.")
+        && !["Rejected", "Failed", "InvalidApp", "AppShutdown", "Closed"]
+            .iter()
+            .any(|refusal| code.ends_with(refusal))
+}
+
 fn protocol<E>(_: E) -> WireError {
     WireError::Protocol
 }
@@ -56,7 +70,7 @@ impl Client {
         app: &str,
         tc_url: &str,
         key: Option<&str>,
-    ) -> Result<Opened, WireError> {
+    ) -> Result<Opened, OpenFailure> {
         let engine = ClientLimits::for_profile(Profile::Server)
             .with_chunk(chunk_of(&limits))
             .with_amf0(amf_of(&limits));
@@ -66,7 +80,7 @@ impl Client {
         config.stream_key = key.unwrap_or_default().into();
         let mut session = ClientSession::new(config);
         let first = session.start();
-        let mut client = Self {
+        let client = Self {
             io,
             session,
             buf: vec![0; READ_BUFFER],
@@ -75,29 +89,39 @@ impl Client {
             stall: limits.write_stall,
         };
         let deadline = limits.handshake_timeout + limits.answer_timeout * 3;
-        tokio::time::timeout(deadline, client.opening(key.is_some()))
-            .await
-            .map_err(|_| WireError::Timeout)?
+        let mut connected = false;
+        let done =
+            tokio::time::timeout(deadline, client.opening(key.is_some(), &mut connected)).await;
+        match done {
+            Ok(Ok(opened)) => Ok(opened),
+            Ok(Err(error)) => Err(OpenFailure { error, connected }),
+            Err(_) => Err(OpenFailure {
+                error: WireError::Timeout,
+                connected,
+            }),
+        }
     }
 
-    async fn opening(mut self, with_key: bool) -> Result<Opened, WireError> {
+    async fn opening(mut self, with_key: bool, connected: &mut bool) -> Result<Opened, WireError> {
         self.flush().await?;
-        let mut connected = false;
         loop {
             for event in self.step().await? {
                 match event {
                     ClientEvent::Connected { .. } => {
-                        connected = true;
+                        *connected = true;
                         if !with_key {
                             return Ok(Opened::ConnectOnly);
                         }
                     }
                     ClientEvent::Publishing => {
                         self.flush().await?;
-                        return Ok(Opened::Ready(self));
+                        return Ok(Opened::Ready(Box::new(self)));
                     }
+                    // An `onStatus` that merely informs (a `NetConnection.Connect.*` code that is no refusal) before the answer to
+                    // `connect` is not a no: the engine reports every status that is not `Publish.Start` as an error, we judge the code.
+                    ClientEvent::Error { code, .. } if !*connected && is_news(&code) => {}
                     ClientEvent::Error { .. } => {
-                        return Ok(if connected {
+                        return Ok(if *connected {
                             Opened::PublishRefused
                         } else {
                             Opened::ConnectRefused
@@ -176,4 +200,3 @@ impl Client {
         let _ = self.io.shutdown().await;
     }
 }
-

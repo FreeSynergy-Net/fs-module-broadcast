@@ -65,23 +65,42 @@ async fn check_one(dialer: &Dialer, spec: &TargetSpec) -> CheckResult {
         Err(DialFailure::Tls) => return fail(r, Note::TlsFailed),
     };
     r.reached = true;
-    let key = spec.key.as_ref().map(|k| k.expose());
-    if key.is_some() && !spec.url.is_secure() {
-        r.notes.push(Note::KeyTravelsReadable);
-    }
-    match Client::open(io, dialer.limits(), spec.url.app(), &spec.url.to_string(), key).await {
+    let key = spec.key.as_ref().map(fs_broadcast_module::Secret::expose);
+    let readable = key.is_some() && !spec.url.is_secure();
+    // the key is only sent after `connect` was accepted, so only then does it travel readable
+    let travels = |r: &mut CheckResult| {
+        if readable {
+            r.notes.push(Note::KeyTravelsReadable);
+        }
+    };
+    match Client::open(
+        io,
+        dialer.limits(),
+        spec.url.app(),
+        &spec.url.to_string(),
+        key,
+    )
+    .await
+    {
         Ok(Opened::ConnectRefused) => r.notes.push(Note::ConnectRefused),
         Ok(Opened::ConnectOnly) => r.notes.push(Note::NoKeyToTry),
         Ok(Opened::PublishRefused) => {
+            travels(&mut r);
             r.key = KeyCheck::Rejected;
             r.notes.push(Note::PublishRefused);
         }
         Ok(Opened::Ready(mut client)) => {
+            travels(&mut r);
             r.key = KeyCheck::Accepted;
             r.notes.push(Note::KeyAccepted);
             client.close().await;
         }
-        Err(e) => r.notes.push(e.note()),
+        Err(e) => {
+            if e.connected {
+                travels(&mut r);
+            }
+            r.notes.push(e.error.note());
+        }
     }
     r
 }

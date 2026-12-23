@@ -104,10 +104,12 @@ async fn attempt(ctx: &TargetCtx) -> End {
     let tc_url = spec.url.to_string();
     let key = spec.key.as_ref().map_or("", |k| k.expose());
     let mut client = match Client::open(io, limits, spec.url.app(), &tc_url, Some(key)).await {
-        Ok(Opened::Ready(c)) => c,
+        Ok(Opened::Ready(c)) => *c,
         Ok(Opened::ConnectRefused) => return End::Refused(Note::ConnectRefused),
-        Ok(Opened::PublishRefused | Opened::ConnectOnly) => return End::Refused(Note::PublishRefused),
-        Err(e) => return lost(e.note()),
+        Ok(Opened::PublishRefused | Opened::ConnectOnly) => {
+            return End::Refused(Note::PublishRefused);
+        }
+        Err(e) => return lost(e.error.note()),
     };
     ctx.branch.reset();
     ctx.hub.add(ctx.branch.clone());

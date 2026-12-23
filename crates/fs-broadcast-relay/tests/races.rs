@@ -165,7 +165,12 @@ async fn after_a_takeover_the_old_senders_frames_are_dropped_and_time_keeps_risi
     .await;
     flood.abort();
     let got = sink.messages();
-    let ts: Vec<u32> = got.iter().map(|g| g.ts).collect();
+    // Media only: the engine sends the script data (`onMetaData`) at timestamp 0, as every RTMP server does, so it is no clock sample.
+    let ts: Vec<u32> = got
+        .iter()
+        .filter(|g| g.type_id == 8 || g.type_id == 9)
+        .map(|g| g.ts)
+        .collect();
     assert!(
         ts.windows(2).all(|w| w[0] <= w[1]),
         "time never goes back: {ts:?}"

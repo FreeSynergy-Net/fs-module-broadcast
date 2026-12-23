@@ -166,7 +166,13 @@ async fn a_short_drop_is_interrupted_and_continues_a_long_one_ends() {
         times.last().unwrap() >= &480,
         "the second part follows the first"
     );
-    let seen: Vec<u32> = sink.messages().iter().map(|g| g.ts).collect();
+    // Media only: the engine sends script data (`onMetaData`) at timestamp 0, so it is no clock sample.
+    let seen: Vec<u32> = sink
+        .messages()
+        .iter()
+        .filter(|g| g.type_id == 8 || g.type_id == 9)
+        .map(|g| g.ts)
+        .collect();
     assert!(
         seen.windows(2).all(|w| w[0] <= w[1]),
         "target timestamps never go back: {seen:?}"
