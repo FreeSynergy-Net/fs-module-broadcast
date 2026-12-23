@@ -8,7 +8,7 @@ authors = ["FreeSynergy <support@freesynergy.net>"]
 repository = "https://github.com/FreeSynergy-Net/fs-module-broadcast"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-rust-version = "1.89"
+rust-version = "1.95"
 
 # DEV-ONLY (CLAUDE.md 4b): the 0.7.0 interfaces line, the rpc head, the module person and the base kinds of fs-kernel-types are not in the registry yet.
 # This block MUST be removed before any release; then take the registry versions.
