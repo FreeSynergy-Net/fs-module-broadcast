@@ -50,10 +50,12 @@ pub struct Client {
 /// The bytes read at once.
 const READ_BUFFER: usize = 16 * 1024;
 
-/// A `NetConnection.Connect.*` status that is no refusal (a refusal ends in `Rejected`, `Failed`, `InvalidApp`, `AppShutdown` or `Closed`).
+/// A `NetConnection.Connect.*` status that is no refusal (a refusal ends in `Rejected`, `Failed`, `InvalidApp`, `AppShutdown` or `Closed`; the
+/// comparison ignores case, so a refusal written in lower case is still a refusal).
 fn is_news(code: &str) -> bool {
-    code.starts_with("NetConnection.Connect.")
-        && !["Rejected", "Failed", "InvalidApp", "AppShutdown", "Closed"]
+    let code = code.to_ascii_lowercase();
+    code.starts_with("netconnection.connect.")
+        && !["rejected", "failed", "invalidapp", "appshutdown", "closed"]
             .iter()
             .any(|refusal| code.ends_with(refusal))
 }
@@ -198,5 +200,24 @@ impl Client {
             let _ = tokio::time::timeout(self.stall, self.flush()).await;
         }
         let _ = self.io.shutdown().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_news;
+
+    #[test]
+    fn an_informational_connect_status_is_news_and_a_refusal_is_not_whatever_its_case() {
+        assert!(is_news("NetConnection.Connect.Chatty"));
+        assert!(is_news("netconnection.connect.chatty"));
+        for refusal in [
+            "NetConnection.Connect.Rejected",
+            "netconnection.connect.rejected",
+            "NetConnection.Connect.INVALIDAPP",
+            "NetStream.Publish.BadName",
+        ] {
+            assert!(!is_news(refusal), "{refusal}");
+        }
     }
 }
