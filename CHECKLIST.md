@@ -39,7 +39,7 @@ These are the open items for this repo.
 
 - [ ] Before the first tag: the one-time publisher key may be read only by a person in person (the read carries the audience of people in person), never consumed or seen by an AI or a module seat acting for the owner; add a test row
 - [x] 22.12. The memory bounds `queue_bytes` and `record_queue_bytes` of the relay pacing have no ceiling yet: put them under the tighten-only floors of the relay profile (done: tighten-only ceilings 8 MiB and 64 MiB in profile.rs, the builder clamps)
-- [ ] After CN-1: a platform channel or mailing list as a broadcast TARGET kind (one more kind behind the target trait, limits as a profile per `CONTRACT-connection.md`; plan `PLAN-cooperation-platforms.md` rev 9)
+- [ ] After CN-1: a platform channel or mailing list as a broadcast TARGET kind (one more kind behind the target trait, limits as a profile per the connection contract of fs-kernel-interfaces; the plan is in internal working papers, not public)
 
 Prepared with the help of an AI assistant (Claude).
 - [ ] 21.12. A restart before the owner reads the publisher key forgets it, so the owner must rotate
