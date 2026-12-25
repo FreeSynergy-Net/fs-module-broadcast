@@ -71,3 +71,5 @@ Prepared with the help of an AI assistant (Claude).
 - [ ] 21.12. Who may stream behind a gate port · The publisher-key check of the streaming ingest stays behind the module's gate port; the relay only asks it
 - [ ] 21.12. Windows runner: install ffmpeg and ffprobe in the Windows check, so the three ffmpeg relay tests run there · Today they are skipped on Windows with a visible note; the step belongs in the generated Windows caller.
 - [ ] 21.12. Windows: the relay test tests/windows.rs and the Windows job must be green on the first CI run
+
+- [ ] Card (25.12.2026, design review of the restructuring wave): the crate `fs-broadcast-relay` exists in this repo and in the legacy program repo `fs-broadcast` (same name, two homes). THIS repo keeps the ONE copy; the legacy program holds code and is replaced, not kept usable, so its copy is not touched and no change goes into it. Before the program repo is archived, check the consumers of the relay over all live mains; no pointer crate. Object note: the relay profile (`data/relay-profile.toml`) is already data; keep it as the one object.
