@@ -122,6 +122,10 @@ fn private_file() -> tokio::fs::OpenOptions {
 
 /// The folder belongs to the user the process runs as: the file this process has just made is owned by that user, so the folder's owner
 /// must be the file's owner (Unix; Windows has no owner to compare).
+#[cfg_attr(
+    not(unix),
+    allow(clippy::unused_async, reason = "the owner check is Unix only")
+)]
 async fn own_folder(file: &tokio::fs::File, dir: &std::path::Path) -> bool {
     #[cfg(unix)]
     {
