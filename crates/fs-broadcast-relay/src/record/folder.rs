@@ -86,13 +86,22 @@ impl RecordingWriter for FolderWriter {
 }
 
 /// The recording folder (and the folders above it that do not exist yet), readable by its owner only on Unix; a folder that exists
-/// keeps its mode.
+/// keeps its mode and is refused when group or others can read or write it.
 async fn make_dir(dir: &std::path::Path) -> std::io::Result<()> {
     let mut b = tokio::fs::DirBuilder::new();
     b.recursive(true);
     #[cfg(unix)]
     b.mode(0o700);
-    b.create(dir).await
+    b.create(dir).await?;
+    // A folder that already existed keeps its mode: one that group or others can read or write is refused, never used.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if tokio::fs::metadata(dir).await?.permissions().mode() & 0o077 != 0 {
+            return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        }
+    }
+    Ok(())
 }
 
 /// A recording file: a new file only, readable and writable by its owner only on Unix (a recording is the person's own material).

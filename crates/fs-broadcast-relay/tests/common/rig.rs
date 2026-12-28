@@ -29,6 +29,12 @@ pub fn scratch(name: &str) -> Scratch {
         N.fetch_add(1, Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).unwrap();
+    // A recording folder that exists must be private to its owner (the sink refuses any other).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
     Scratch(dir)
 }
 
