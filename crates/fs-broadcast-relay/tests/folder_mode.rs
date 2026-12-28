@@ -59,3 +59,26 @@ async fn an_existing_folder_that_group_or_others_can_use_is_refused() {
         assert_eq!(made.is_ok(), ok, "an existing folder of mode {mode:o}");
     }
 }
+
+#[tokio::test]
+async fn a_link_in_the_place_of_the_folder_is_refused() {
+    let base = scratch("mode-link");
+    let real = base.0.join("real");
+    std::fs::create_dir(&real).unwrap();
+    std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let link = base.0.join("link");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let start = RecordingStart {
+        stream: ObjectId::new(),
+        name: "s".to_owned(),
+        from: chrono::Utc::now(),
+    };
+    assert!(
+        FolderSink::new(&link).create(&start).await.is_err(),
+        "a link is not followed"
+    );
+    assert!(
+        FolderSink::new(&real).create(&start).await.is_ok(),
+        "the folder itself is fine"
+    );
+}

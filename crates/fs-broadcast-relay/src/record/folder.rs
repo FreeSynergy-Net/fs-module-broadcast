@@ -47,6 +47,11 @@ impl RecordingSink for FolderSink {
                 .join(format!("stream-{}-{stamp}{suffix}.flv", start.stream));
             match private_file().open(&path).await {
                 Ok(f) => {
+                    if !own_folder(&f, &self.dir).await {
+                        drop(f);
+                        let _ = tokio::fs::remove_file(&path).await;
+                        return Err(SinkError);
+                    }
                     return Ok(Box::new(FolderWriter {
                         file: BufWriter::new(f),
                         path,
@@ -97,7 +102,9 @@ async fn make_dir(dir: &std::path::Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if tokio::fs::metadata(dir).await?.permissions().mode() & 0o077 != 0 {
+        // `symlink_metadata`: a link in the place of the folder is refused, never followed.
+        let meta = tokio::fs::symlink_metadata(dir).await?;
+        if meta.file_type().is_symlink() || meta.permissions().mode() & 0o077 != 0 {
             return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
         }
     }
@@ -111,4 +118,22 @@ fn private_file() -> tokio::fs::OpenOptions {
     #[cfg(unix)]
     o.mode(0o600);
     o
+}
+
+/// The folder belongs to the user the process runs as: the file this process has just made is owned by that user, so the folder's owner
+/// must be the file's owner (Unix; Windows has no owner to compare).
+async fn own_folder(file: &tokio::fs::File, dir: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let (Ok(f), Ok(d)) = (file.metadata().await, tokio::fs::metadata(dir).await) else {
+            return false;
+        };
+        f.uid() == d.uid()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (file, dir);
+        true
+    }
 }
