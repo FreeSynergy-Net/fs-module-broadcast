@@ -49,6 +49,7 @@ struct RawLimits {
     max_in_progress_bytes: usize,
     max_amf_depth: usize,
     max_amf_values: usize,
+    pre_auth_bytes: usize,
 }
 
 #[derive(Deserialize)]
@@ -98,7 +99,7 @@ impl RelayProfile {
         let l = &raw.limits;
         let secs = Duration::from_secs;
         // (name, the value, the floor): a limit above its floor is weaker. The floors are the limits of the legacy relay.
-        let checks: [(&'static str, u64, u64); 15] = [
+        let checks: [(&'static str, u64, u64); 16] = [
             ("max_chunk", u64::from(l.max_chunk), 16 * 1024 * 1024),
             ("max_message", l.max_message as u64, 16 * 1024 * 1024),
             ("handshake_timeout_secs", l.handshake_timeout_secs, 10),
@@ -118,6 +119,7 @@ impl RelayProfile {
             ),
             ("max_amf_depth", l.max_amf_depth as u64, 16),
             ("max_amf_values", l.max_amf_values as u64, 1024),
+            ("pre_auth_bytes", l.pre_auth_bytes as u64, 256 * 1024),
         ];
         for (name, value, floor) in checks {
             if value == 0 {
@@ -157,6 +159,7 @@ impl RelayProfile {
                 max_in_progress_bytes: l.max_in_progress_bytes,
                 max_amf_depth: l.max_amf_depth,
                 max_amf_values: l.max_amf_values,
+                pre_auth_bytes: l.pre_auth_bytes,
             },
             pacing: Pacing {
                 retry_min: secs(p.retry_min_secs),

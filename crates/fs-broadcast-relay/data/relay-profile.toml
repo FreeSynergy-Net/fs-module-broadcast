@@ -32,6 +32,9 @@ max_in_progress_bytes = 33554432
 # Deepest nesting and most values of one AMF command.
 max_amf_depth = 16
 max_amf_values = 1024
+# Most bytes one connection may send before its `publish` is accepted (the handshake and the commands), in bytes: a peer that has not
+# published yet holds at most this much of us.
+pre_auth_bytes = 65536
 
 [pacing]
 # Pauses between tries to reach a lost target grow from min to max, in seconds.

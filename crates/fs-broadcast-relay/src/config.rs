@@ -45,6 +45,8 @@ pub struct Limits {
     pub max_amf_depth: usize,
     /// Most values in one AMF command.
     pub max_amf_values: usize,
+    /// Most bytes one connection may send before its `publish` is accepted (handshake and commands only).
+    pub pre_auth_bytes: usize,
 }
 
 impl Default for Limits {

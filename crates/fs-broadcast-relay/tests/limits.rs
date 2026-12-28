@@ -186,3 +186,41 @@ async fn malformed_bytes_end_only_that_connection() {
     .await;
     assert_eq!(state(&rig, &made).await, StreamState::Live);
 }
+
+/// A message of 60 000 bytes that is declared and then fed in chunks of 128 bytes: it never completes, so nothing but the byte bound
+/// of a connection that has not published can stop it.
+fn trickle(bytes: usize) -> Vec<u8> {
+    let mut out = vec![3, 0, 0, 0, 0x00, 0xEA, 0x60, 9, 1, 0, 0, 0];
+    out.extend_from_slice(&[0x17; 128]);
+    while out.len() < bytes {
+        out.push(0xC3);
+        out.extend_from_slice(&[0x17; 128]);
+    }
+    out
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_peer_that_has_not_published_may_send_only_so_many_bytes() {
+    let limits = Limits {
+        pre_auth_bytes: 16 * 1024,
+        ..Limits::default()
+    };
+    let rig = Rig::with(RelayConfig::new().limits(limits)).await;
+    let mut raw = Raw::connect(rig.addr).await;
+    raw.io.write_all(&trickle(40 * 1024)).await.unwrap();
+    assert!(
+        closed_within(&mut raw.io, LONG).await,
+        "40 KiB before a publish is over the bound of 16 KiB"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_same_bytes_under_the_shipped_bound_end_nothing() {
+    let rig = Rig::new().await;
+    let mut raw = Raw::connect(rig.addr).await;
+    raw.io.write_all(&trickle(40 * 1024)).await.unwrap();
+    assert!(
+        !closed_within(&mut raw.io, Duration::from_secs(1)).await,
+        "40 KiB are under the shipped bound of 64 KiB: only the bound ends this connection"
+    );
+}

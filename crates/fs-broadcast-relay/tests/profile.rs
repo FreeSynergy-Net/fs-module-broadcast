@@ -19,6 +19,7 @@ fn the_shipped_profile_gives_the_numbers_of_the_legacy_relay() {
     assert_eq!((l.max_amf, l.max_connections), (8 * 1024, 64));
     assert_eq!(l.publish_deadline, Duration::from_secs(10));
     assert_eq!(l.recorder_finish, Duration::from_secs(10));
+    assert_eq!(l.pre_auth_bytes, 64 * 1024);
 }
 
 #[test]
@@ -52,6 +53,11 @@ fn a_profile_may_never_weaken_a_limit() {
             "idle_timeout_secs = 30",
             "idle_timeout_secs = 31",
             "idle_timeout_secs",
+        ),
+        (
+            "pre_auth_bytes = 65536",
+            "pre_auth_bytes = 262145",
+            "pre_auth_bytes",
         ),
     ] {
         let p = TIGHT.replace(from, to);

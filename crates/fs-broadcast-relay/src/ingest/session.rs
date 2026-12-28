@@ -83,6 +83,7 @@ async fn run(
 async fn serve_bytes(c: &mut Conn<'_>, deadline: Instant) -> Result<(), WireError> {
     let lim = c.shared.cfg.limits;
     let (mut buf, mut last_message) = (vec![0u8; READ_BUFFER], Instant::now());
+    let mut before_publish = 0usize;
     loop {
         let now = Instant::now();
         let idle = lim
@@ -105,6 +106,12 @@ async fn serve_bytes(c: &mut Conn<'_>, deadline: Instant) -> Result<(), WireErro
         };
         if let Some(p) = &c.publishing {
             p.live.hub.count_in(n);
+        } else {
+            // Until its `publish` is accepted a peer may send only the handshake and its commands: the bytes it may send are bounded.
+            before_publish = before_publish.saturating_add(n);
+            if before_publish > lim.pre_auth_bytes {
+                return Err(WireError::Limit);
+            }
         }
         if !c.input(&buf[..n]).await? {
             return Ok(());
