@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use common::rig::Rig;
 use fs_broadcast_module::{Error, Note, StreamState, Streaming, Streams};
-use fs_broadcast_relay::{RelayConfig, RtmpRelay, StartError};
+use fs_broadcast_relay::{Front, RelayConfig, RtmpRelay, StartError};
 use fs_broadcast_store::StreamService;
 
 fn own(e: &Error) -> bool {
@@ -17,7 +17,7 @@ fn own(e: &Error) -> bool {
 async fn a_target_at_the_relays_own_address_is_refused_also_when_a_front_name_is_advertised() {
     for advertised in [false, true] {
         let cfg = if advertised {
-            RelayConfig::new().advertise("stream.example.org")
+            RelayConfig::new().front(Front::new("stream.example.org", 1936).unwrap())
         } else {
             RelayConfig::new()
         };
@@ -62,15 +62,23 @@ async fn a_target_at_the_relays_own_address_is_refused_also_when_a_front_name_is
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_ingest_address_is_loopback_or_the_advertised_front_name() {
+async fn the_ingest_address_is_loopback_or_the_front_over_rtmps() {
     let rig = Rig::with(RelayConfig::new()).await;
     let url = rig.stream("s").await.url;
-    assert!(url.starts_with("rtmp://127.0.0.1:"), "{url}");
-    let rig = Rig::with(RelayConfig::new().advertise("stream.example.org")).await;
+    assert!(
+        url.starts_with("rtmp://127.0.0.1:"),
+        "without a front only the loopback address is told, as rtmp: {url}"
+    );
+    let front = Front::new("stream.example.org", 1936).unwrap();
+    let rig = Rig::with(RelayConfig::new().front(front)).await;
     let url = rig.stream("s").await.url;
     assert!(
-        url.starts_with("rtmp://stream.example.org:") && url.contains("/live/"),
-        "{url}"
+        url.starts_with("rtmps://stream.example.org:1936/live/"),
+        "with a front the front's address is told, over rtmps: {url}"
+    );
+    assert!(
+        !url.contains("rtmp://"),
+        "nothing beyond loopback is told as plain rtmp: {url}"
     );
 }
 

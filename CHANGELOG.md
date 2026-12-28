@@ -6,6 +6,8 @@ Version = tag.
 
 Working version, only lightly tested, may change.
 
+- Changed (breaking, untagged; AI-assisted by Claude Sonnet 5.5): `RelayConfig::advertise(host)` is replaced by `RelayConfig::front(Front)`; `Front::new(host, port)` checks a DNS name or IP address and a non-zero port, the profile gets an optional `[front]` table (`host`, `port`; none shipped). With a front senders are told `rtmps://host:port/live` (the scheme is a floor in code); without one the loopback address is told as `rtmp://`. Rows in `tests/addresses.rs` and `tests/profile.rs`.
+
 - Added (AI-assisted by Claude Sonnet 5.5): the limit `pre_auth_bytes` of the relay profile (shipped 64 KiB, floor 256 KiB, a profile may only tighten): the most bytes one connection may send before its `publish` is accepted; over it the connection ends (`WireError::Limit`). Rows in `tests/limits.rs` and `tests/profile.rs`.
 
 - The test of an informational connect status before the answer to `connect` ignores case: a refusal code written in lower case is still a refusal (card of Advisor4; AI-assisted by Claude Sonnet 5.5).

@@ -13,16 +13,15 @@ use super::check::run_checks;
 #[async_trait]
 impl Relay for RtmpRelay {
     fn ingest_base(&self) -> String {
+        if let Some(front) = &self.shared.cfg.front {
+            return front.ingest_base();
+        }
+        // The relay listens on loopback only (`StartError::NotLoopback`), so without a front the loopback address is what is told.
         let addr = self.local_addr();
-        let host = match &self.shared.cfg.advertise {
-            Some(h) => h.clone(),
-            None if addr.ip().is_unspecified() => "localhost".to_string(),
-            None => addr.ip().to_string(),
-        };
-        let host = if host.contains(':') && !host.starts_with('[') {
-            format!("[{host}]")
+        let host = if addr.ip().is_ipv6() {
+            format!("[{}]", addr.ip())
         } else {
-            host
+            addr.ip().to_string()
         };
         format!("rtmp://{host}:{}/live", addr.port())
     }

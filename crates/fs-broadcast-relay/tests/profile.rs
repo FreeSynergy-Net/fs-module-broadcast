@@ -106,3 +106,42 @@ fn the_queue_bounds_have_a_ceiling_a_profile_may_only_lower() {
         );
     }
 }
+
+#[test]
+fn the_shipped_profile_has_no_front_and_a_profile_may_name_one() {
+    assert!(RelayProfile::standard().front().is_none());
+    let with = format!("{TIGHT}\n[front]\nhost = \"stream.example.org\"\nport = 1936\n");
+    let front = RelayProfile::from_toml(&with)
+        .unwrap()
+        .front()
+        .expect("a front");
+    assert_eq!(
+        front,
+        fs_broadcast_relay::Front::new("stream.example.org", 1936).unwrap()
+    );
+}
+
+#[test]
+fn a_front_with_a_scheme_a_path_a_blank_or_no_port_is_refused() {
+    for host in [
+        "rtmps://x.example.org",
+        "x.example.org/live",
+        "x .example.org",
+        "",
+        "-x.example.org",
+        "x.example.org:1936",
+    ] {
+        let p = format!("{TIGHT}\n[front]\nhost = \"{host}\"\nport = 1936\n");
+        assert_eq!(
+            RelayProfile::from_toml(&p).unwrap_err(),
+            ProfileError::Nonsense("front"),
+            "{host:?}"
+        );
+    }
+    let zero = format!("{TIGHT}\n[front]\nhost = \"x.example.org\"\nport = 0\n");
+    assert_eq!(
+        RelayProfile::from_toml(&zero).unwrap_err(),
+        ProfileError::Nonsense("front")
+    );
+    assert!(fs_broadcast_relay::Front::new("::1", 1936).is_ok());
+}

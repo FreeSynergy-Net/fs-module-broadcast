@@ -44,3 +44,9 @@ retry_max_secs = 60
 queue_bytes = 8388608
 # Bytes queued for the recording.
 record_queue_bytes = 67108864
+
+# The TLS front (optional): a front on THIS machine terminates TLS and forwards to the relay on loopback. With it senders are told
+# rtmps://<host>:<port>/live; without it the loopback address is told as rtmp://. The scheme is fixed in code, never data.
+# [front]
+# host = "stream.example.org"
+# port = 1936

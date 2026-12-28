@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use crate::config::Limits;
+use crate::front::Front;
 
 const STANDARD: &str = include_str!("../data/relay-profile.toml");
 
@@ -66,6 +67,14 @@ struct RawPacing {
 struct Raw {
     limits: RawLimits,
     pacing: RawPacing,
+    front: Option<RawFront>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFront {
+    host: String,
+    port: u16,
 }
 
 /// The tuning of the relay.
@@ -78,10 +87,11 @@ pub(crate) struct Pacing {
 }
 
 /// The limits and the tuning of the relay.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct RelayProfile {
     limits: Limits,
     pacing: Pacing,
+    front: Option<Front>,
 }
 
 impl RelayProfile {
@@ -142,7 +152,9 @@ impl RelayProfile {
         if p.record_queue_bytes > RECORD_QUEUE_BYTES_CEILING {
             return Err(ProfileError::WeakerThanFloor("record_queue_bytes"));
         }
+        let front = raw.front.map(|f| Front::new(f.host, f.port)).transpose()?;
         Ok(Self {
+            front,
             limits: Limits {
                 max_chunk: l.max_chunk,
                 max_message: l.max_message,
@@ -168,6 +180,11 @@ impl RelayProfile {
                 record_queue_bytes: p.record_queue_bytes,
             },
         })
+    }
+
+    /// The TLS front senders reach the relay through, if the profile names one.
+    pub fn front(&self) -> Option<Front> {
+        self.front.clone()
     }
 
     /// The limits against slow, silent or hostile peers.

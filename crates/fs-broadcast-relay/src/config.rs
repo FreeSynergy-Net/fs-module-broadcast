@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use fs_broadcast_module::RecordingSink;
 
+use crate::front::Front;
 use crate::profile::{QUEUE_BYTES_CEILING, RelayProfile};
 
 /// Limits against slow, silent or hostile peers.
@@ -68,7 +69,7 @@ pub struct RelayConfig {
     pub(crate) record_queue_bytes: usize,
     pub(crate) sink: Option<Arc<dyn RecordingSink>>,
     pub(crate) extra_roots: Vec<Vec<u8>>,
-    pub(crate) advertise: Option<String>,
+    pub(crate) front: Option<Front>,
 }
 
 impl Default for RelayConfig {
@@ -84,7 +85,7 @@ impl Default for RelayConfig {
             record_queue_bytes: pacing.record_queue_bytes,
             sink: None,
             extra_roots: Vec::new(),
-            advertise: None,
+            front: RelayProfile::standard().front(),
         }
     }
 }
@@ -96,17 +97,17 @@ impl RelayConfig {
     }
     /// Where to listen. The default is `127.0.0.1` on a port the OS picks. Ingest is plain RTMP, so only a loopback address is
     /// accepted (`RtmpRelay::start` refuses any other with [`StartError::NotLoopback`]): a TLS front on the same machine forwards to
-    /// loopback and its public name goes into [`advertise`](Self::advertise).
+    /// loopback and its address goes into [`front`](Self::front).
     #[must_use]
     pub fn bind(mut self, addr: SocketAddr) -> Self {
         self.bind = addr;
         self
     }
-    /// The host name or address senders are told to use in the ingest address: the public name of the TLS front, when one forwards to
-    /// the relay; without it the loopback address is told.
+    /// The TLS front that forwards to the relay: senders are told `rtmps://<front host>:<front port>/live`; without a front the loopback
+    /// address is told as `rtmp://`, and nothing beyond loopback is ever told as plain `rtmp://`.
     #[must_use]
-    pub fn advertise(mut self, host: impl Into<String>) -> Self {
-        self.advertise = Some(host.into());
+    pub fn front(mut self, front: Front) -> Self {
+        self.front = Some(front);
         self
     }
     /// Limits against slow, silent or hostile peers.
