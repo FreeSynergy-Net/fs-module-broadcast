@@ -209,8 +209,8 @@ async fn a_peer_that_has_not_published_may_send_only_so_many_bytes() {
     let mut raw = Raw::connect(rig.addr).await;
     raw.io.write_all(&trickle(40 * 1024)).await.unwrap();
     assert!(
-        closed_within(&mut raw.io, LONG).await,
-        "40 KiB before a publish is over the bound of 16 KiB"
+        closed_within(&mut raw.io, Duration::from_secs(2)).await,
+        "40 KiB before a publish is over the bound of 16 KiB (the handshake and publish deadlines are 10 s, so a close inside 2 s is the bound)"
     );
 }
 
@@ -220,7 +220,7 @@ async fn the_same_bytes_under_the_shipped_bound_end_nothing() {
     let mut raw = Raw::connect(rig.addr).await;
     raw.io.write_all(&trickle(40 * 1024)).await.unwrap();
     assert!(
-        !closed_within(&mut raw.io, Duration::from_secs(1)).await,
+        !closed_within(&mut raw.io, Duration::from_secs(2)).await,
         "40 KiB are under the shipped bound of 64 KiB: only the bound ends this connection"
     );
 }
