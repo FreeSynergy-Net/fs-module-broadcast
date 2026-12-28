@@ -34,9 +34,7 @@ struct FolderWriter {
 #[async_trait]
 impl RecordingSink for FolderSink {
     async fn create(&self, start: &RecordingStart) -> Result<Box<dyn RecordingWriter>, SinkError> {
-        tokio::fs::create_dir_all(&self.dir)
-            .await
-            .map_err(|_| SinkError)?;
+        make_dir(&self.dir).await.map_err(|_| SinkError)?;
         let stamp = start.from.format("%Y%m%d-%H%M%S");
         for n in 0..1000u32 {
             let suffix = if n == 0 {
@@ -47,12 +45,7 @@ impl RecordingSink for FolderSink {
             let path = self
                 .dir
                 .join(format!("stream-{}-{stamp}{suffix}.flv", start.stream));
-            match tokio::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-                .await
-            {
+            match private_file().open(&path).await {
                 Ok(f) => {
                     return Ok(Box::new(FolderWriter {
                         file: BufWriter::new(f),
@@ -90,4 +83,23 @@ impl RecordingWriter for FolderWriter {
             to: chrono::Utc::now(),
         })
     }
+}
+
+/// The recording folder (and the folders above it that do not exist yet), readable by its owner only on Unix; a folder that exists
+/// keeps its mode.
+async fn make_dir(dir: &std::path::Path) -> std::io::Result<()> {
+    let mut b = tokio::fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    b.mode(0o700);
+    b.create(dir).await
+}
+
+/// A recording file: a new file only, readable and writable by its owner only on Unix (a recording is the person's own material).
+fn private_file() -> tokio::fs::OpenOptions {
+    let mut o = tokio::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    o.mode(0o600);
+    o
 }
